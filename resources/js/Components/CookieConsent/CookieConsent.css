@@ -1,0 +1,133 @@
+.cookie-consent {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 800px;
+    background: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    border: 1px solid #e0e0e0;
+}
+
+.cookie-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+}
+
+.cookie-icon {
+    width: 40px;
+    height: 40px;
+    background: #212EA0; /* Your brand blue */
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 18px;
+    flex-shrink: 0;
+    margin-top: 5px;
+}
+
+.cookie-text {
+    flex: 1;
+}
+
+.cookie-text h3 {
+    margin: 0 0 8px 0;
+    color: #212121; /* Your text color */
+    font-size: 18px;
+    font-weight: 600;
+    font-family: "Outfit", sans-serif;
+}
+
+.cookie-text p {
+    margin: 0;
+    color: #666;
+    font-size: 14px;
+    line-height: 1.5;
+    font-family: "Outfit", sans-serif;
+}
+
+.cookie-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.cookie-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 30px; /* Match your button style */
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    font-family: "Outfit", sans-serif;
+    transition: all 0.3s ease;
+}
+
+.cookie-btn.accept {
+    background: #212EA0; /* Your brand blue */
+    color: white;
+}
+
+.cookie-btn.accept:hover {
+    background: #1a237e; /* Darker blue on hover */
+}
+
+.cookie-btn.reject {
+    background: #f5f5f5; /* Your body background */
+    color: #666;
+    border: 1px solid #ddd;
+}
+
+.cookie-btn.reject:hover {
+    background: #e0e0e0;
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    .cookie-consent {
+        bottom: 10px;
+        width: 95%;
+        padding: 15px;
+    }
+    
+    .cookie-content {
+        flex-direction: column;
+        text-align: center;
+        gap: 10px;
+    }
+    
+    .cookie-buttons {
+        flex-direction: column;
+    }
+    
+    .cookie-btn {
+        width: 100%;
+    }
+}
+
+/* Animation for appearance */
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(100%);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+.cookie-consent {
+    animation: slideUp 0.5s ease-out;
+}
