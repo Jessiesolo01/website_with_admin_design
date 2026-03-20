@@ -1,52 +1,4 @@
 <?php
-
-// namespace App\Http\Controllers;
-
-// use Illuminate\Http\Request;
-// use Illuminate\Support\Facades\Mail;
-// use Illuminate\Support\Facades\Validator;
-// use App\Mail\ContactFormMail;
-
-// class ContactController extends Controller
-// {
-//     public function sendMail(Request $request)
-//     {
-//         // Validate the form data
-//         $validator = Validator::make($request->all(), [
-//             'name' => 'required|string|max:255',
-//             'email' => 'required|email',
-//             'message' => 'required|string|min:10'
-//         ]);
-
-//         if ($validator->fails()) {
-//             return response()->json([
-//                 'success' => false,
-//                 'message' => 'Please fill all fields correctly.'
-//             ], 422);
-//         }
-
-//         try {
-//             // Send email
-//             Mail::to('enquiry@dolamichest.com')->send(new ContactFormMail($request->all()));
-            
-//             return response()->json([
-//                 'success' => true,
-//                 'message' => 'Message sent successfully! We will get back to you soon.'
-//             ], 200);
-            
-//         } catch (\Exception $e) {
-//             \Log::error('Contact form error: ' . $e->getMessage());
-            
-//             return response()->json([
-//                 'success' => false,
-//                 'message' => 'Failed to send message. Please try again later.'
-//             ], 500);
-//         }
-//     }
-// }
-
-
-
 namespace App\Http\Controllers;
 
 use App\Models\ContactSubmission;
@@ -120,20 +72,7 @@ class ContactController extends Controller
                   ->orWhere('id', 'LIKE', "%{$search}%");
             });
         }
-        
-        // // Filter by status
-        // if ($request->has('status') && !empty($request->status)) {
-        //     $query->where('status', $request->status);
-        // }
-        
-        // // Filter by read status
-        // if ($request->has('read_status') && !empty($request->read_status)) {
-        //     if ($request->read_status === 'read') {
-        //         $query->whereNotNull('read_at');
-        //     } elseif ($request->read_status === 'unread') {
-        //         $query->whereNull('read_at');
-        //     }
-        // }
+ 
         
         // Order by latest first and paginate
         $contacts = $query->latest()->paginate(10);
@@ -144,7 +83,7 @@ class ContactController extends Controller
         return response()->json($contacts);
     }
 
-    public function viewContact($id)
+    public function viewContact(Request $request, $id)
     {
         if (!$request->user()->isAdmin()) {
             return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
@@ -159,7 +98,7 @@ class ContactController extends Controller
         return response()->json($contact);
     }
 
-    public function deleteContact($id)
+    public function deleteContact(Request $request, $id)
     {
         if (!$request->user()->isAdmin()) {
             return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
@@ -171,3 +110,4 @@ class ContactController extends Controller
     }
 
 }
+

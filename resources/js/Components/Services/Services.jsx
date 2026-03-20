@@ -153,34 +153,35 @@ import service_5 from '../../assets/training2.jpg'
 const Services = () => {
   const servicesData = [
     {
-      // id: 1,
-      image: service_1,
-      title: "Assessment, Audit & Assurance",
-      description: "Vulnerability Assessment, Penetration Testing, Ransomware preparedness, Phishing and Social Engineering Test, Security Architecture & Configuration Review, Security Code Review, Identity and Access Management"
+      // id: 4,
+      image: service_4,
+      title: "Consulting Services",
+      description: "We support informed decision-making through consulting services in Information Technology, Data Gathering, and effective monitoring and evaluation methods. With extensive experience in mission-critical projects, our project management teams provide systematic action plans and best-fit technicians to realise what you want, from upgrading a system to launching a brand-new platform, from design and development to implementation and support."
     },
     {
       // id: 2,
       image: service_2,
-      title: "Cyber Security Risk Advisory",
-      description: "Cybersecurity Risk Management, Cloud Security and migration Risk Management, Business Continuity and Disaster Recovery Planning, Incident Response Planning and Management."
+      title: "Managed Services",
+      description:"For those seeking flexibility or resource allocation through business process outsourcing (BPO), our professional managed services can offload your IT operations, providing ongoing responsibility for 24/7 monitoring, management, and problem resolution for various IT systems"
     },
     {
       // id: 3,
       image: service_3,
-      title: "Digital Forensic",
-      description: "Forensic Analysis, Fraud Investigation, Identity Theft Forensic."
+      title: "Application Services",
+      description: "Engage our veteran technicians to customise and implement applications with a thorough design for seamless integration into your system infrastructure, tailored to the unique needs of your business operations"
     },
-    {
-      // id: 4,
-      image: service_4,
-      title: "Consulting",
-      description: "Software Development & Customization, Enterprise Architecture, IT Strategy and Planning, Project Management, Solution Design, IT Consulting & Service Management."
+
+        {
+      // id: 1,
+      image: service_1,
+      title: "Sales & Maintenance Services",
+      description: "Specialised services in the sales and maintenance of IT and ICT Equipment, Electrical and Electronic Equipment, and Telecommunication Equipment. Import and Export Services."
     },
     {
       // id: 5,
       image: service_5,
-      title: "Compliance and Training",
-      description: "Regulatory Compliance, AML/CFT/CPE Policy Development And Training, Cybersecurity, Personal Data Privacy and Protection."
+      title: "Training Services",
+      description: "Tailored-made training services in ICT, Cybersecurity, Research Methods & Methodology, Data Mining & Management, Monitoring & Evaluation"
     }
   ];
 

@@ -8,8 +8,52 @@ const ClientContactsList = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [selectedContact, setSelectedContact] = useState(null);
     const [showModal, setShowModal] = useState(false);
+    const [message, setMessage] = useState('');
 
-    // Fetch contacts
+    // // Fetch contacts
+    // const fetchContacts = async (page = 1, search = '') => {
+    //     setLoading(true);
+    //     try {
+    //         const params = new URLSearchParams({
+    //             page: page,
+    //             ...(search && { search: search })
+    //         });
+
+    //         // const response = await fetch(`/api/admin/contacts?${params}`);
+    //         console.log('Fetching URL:', `/api/admin/contacts?${params}`);
+        
+    //     const response = await fetch(`/api/admin/contacts?${params}`, {
+    //         headers: {
+    //             'Accept': 'application/json',
+    //             'Content-Type': 'application/json',
+    //         },
+    //         credentials: 'include', // Important for sessions
+    //     });
+    //         const data = await response.json();
+            
+    //         setContacts(data);
+    //         setCurrentPage(data.current_page);
+    //     } catch (error) {
+    //         console.error('Error fetching contacts:', error);
+    //         alert('Failed to load contacts');
+    //     } finally {
+    //         setLoading(false);
+    //     }
+    // };
+
+    // // Fetch single contact
+    // const fetchContact = async (id) => {
+    //     try {
+    //         const response = await fetch(`/api/admin/contacts/${id}`);
+    //         const data = await response.json();
+    //         setSelectedContact(data);
+    //         setShowModal(true);
+    //     } catch (error) {
+    //         console.error('Error fetching contact:', error);
+    //         alert('Failed to load contact details');
+    //     }
+    // };
+
     const fetchContacts = async (page = 1, search = '') => {
         setLoading(true);
         try {
@@ -18,23 +62,69 @@ const ClientContactsList = () => {
                 ...(search && { search: search })
             });
 
-            const response = await fetch(`/api/admin/contacts?${params}`);
+            // Get token from localStorage
+            const token = localStorage.getItem('token');
+            
+            if (!token) {
+                alert('Please log in to view contacts');
+                window.location.href = '/admin/login';
+                return;
+            }
+            
+            console.log('Fetching URL:', `/api/admin/contacts?${params}`);
+            console.log('Using token:', token.substring(0, 20) + '...'); // Debug
+            
+            const response = await fetch(`/api/admin/contacts?${params}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`, // ← THIS IS MISSING!
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'include',
+            });
+            
+            console.log('Response status:', response.status);
+            
+            // Check for 401 Unauthorized
+            if (response.status === 401) {
+                localStorage.removeItem('token');
+                alert('Session expired. Please log in again.');
+                window.location.href = '/admin/login';
+                return;
+            }
+            
+            // Check for other errors
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
             const data = await response.json();
             
             setContacts(data);
             setCurrentPage(data.current_page);
         } catch (error) {
             console.error('Error fetching contacts:', error);
-            alert('Failed to load contacts');
+            alert('Failed to load contacts: ' + error.message);
         } finally {
             setLoading(false);
         }
     };
 
-    // Fetch single contact
     const fetchContact = async (id) => {
         try {
-            const response = await fetch(`/api/admin/contacts/${id}`);
+            const token = localStorage.getItem('token');
+            const response = await fetch(`/api/admin/contacts/${id}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
+            });
+            
+            if (response.status === 401) {
+                window.location.href = '/admin/login';
+                return;
+            }
+            
             const data = await response.json();
             setSelectedContact(data);
             setShowModal(true);
@@ -44,30 +134,73 @@ const ClientContactsList = () => {
         }
     };
 
-    // Delete contact
+
     const deleteContact = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this contact?')) {
+        // Find the contact name for confirmation message
+        const contact = contacts.data?.find(c => c.id === id) || selectedContact;
+        const contactName = contact?.name || 'this contact';
+        
+        if (!window.confirm(`Are you sure you want to delete "${contactName}"?`)) {
             return;
         }
 
         try {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                alert('Please log in');
+                window.location.href = '/admin/login';
+                return;
+            }
+            
+            console.log(`Deleting contact #${id}...`);
+            
             const response = await fetch(`/api/admin/contacts/delete/${id}`, {
                 method: 'DELETE',
                 headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
                     'Content-Type': 'application/json',
-                },
+                }
             });
-
-            if (response.ok) {
-                alert('Contact deleted successfully');
-                fetchContacts(currentPage, searchTerm);
-            } else {
-                throw new Error('Failed to delete contact');
+            
+            console.log('Delete response status:', response.status);
+            
+            if (response.status === 401) {
+                localStorage.removeItem('token');
+                alert('Session expired. Please log in again.');
+                window.location.href = '/admin/login';
+                return;
             }
+            
+            if (response.status === 404) {
+                alert('Contact not found');
+                return;
+            }
+            
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('Delete error:', errorText);
+                throw new Error(`Failed to delete contact: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            console.log('Delete success:', data);
+            
+            // Show success message
+            alert(data.message || 'Contact deleted successfully');
+            
+            // Close modal if open
+            if (showModal && selectedContact?.id === id) {
+                setShowModal(false);
+                setSelectedContact(null);
+            }
+            
+            // IMPORTANT: Pass current page and search term to maintain state
+            fetchContacts(currentPage, searchTerm);
+            
         } catch (error) {
             console.error('Error deleting contact:', error);
-            alert('Failed to delete contact');
+            alert(`Failed to delete contact: ${error.message}`);
         }
     };
 
@@ -88,8 +221,21 @@ const ClientContactsList = () => {
         fetchContacts(1, '');
     };
 
+    // // Load contacts on component mount
+    // useEffect(() => {
+    //     fetchContacts();
+    // }, []);
+
     // Load contacts on component mount
     useEffect(() => {
+        // Check if user is logged in
+        const token = localStorage.getItem('token');
+        if (!token) {
+            alert('Please log in to view contacts');
+            window.location.href = '/admin/login';
+            return;
+        }
+        
         fetchContacts();
     }, []);
 
@@ -205,14 +351,14 @@ const ClientContactsList = () => {
                                                             onClick={() => fetchContact(contact.id)}
                                                             className="btn view-btn"
                                                             title="View Details"
-                                                        >
+                                                        >View
                                                             <i className="fas fa-eye"></i>
                                                         </button>
                                                         <button 
                                                             onClick={() => deleteContact(contact.id)}
                                                             className="btn delete-btn"
                                                             title="Delete"
-                                                        >
+                                                        >Delete
                                                             <i className="fas fa-trash"></i>
                                                         </button>
                                                     </td>

@@ -16,6 +16,5 @@ class VerifyCsrfToken extends Middleware
         '/api/admin/forgot-password',
         '/api/admin/reset-password',
         '/api/admin/logout',
-        // Add other API routes that don't need CSRF protection
     ];
 }

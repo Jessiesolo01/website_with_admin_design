@@ -1,20 +1,26 @@
+// 
+
 import React, { useRef } from 'react'
 import './VideoPlayer.css'
-import video from '../../assets/college-video.mp4'
+import aboutImage from '../../assets/dolamichest-about.png'
 
-const VideoPlayer = ({playState, setPlayState}) => {
+const VideoPlayer = ({ playState, setPlayState }) => {
 
-    const player = useRef(null);
+  const player = useRef(null);
 
-    const closePlayer = (e)=>{
-        if(e.target === player.current){
-           setPlayState(false); 
-        }
+  const closePlayer = (e) => {
+    if (e.target === player.current) {
+      setPlayState(false);
     }
+  }
 
   return (
-    <div className={`video-player ${playState?'':'hide'}`} ref={player} onClick={closePlayer}>
-      <video src={video} autoPlay muted controls></video>
+    <div 
+      className={`video-player ${playState ? '' : 'hide'}`} 
+      ref={player} 
+      onClick={closePlayer}
+    >
+      <img src={aboutImage} alt="Dolamichest Nigeria Limited" />
     </div>
   )
 }

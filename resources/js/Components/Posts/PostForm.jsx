@@ -1,10 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
+import './PostsBackend.css';
 
 const PostForm = () => {
-    const { id } = useParams();
+    const params = useParams();
     const navigate = useNavigate();
-    const isEdit = Boolean(id);
+    const location = useLocation();
+    
+    // Extract ID using multiple methods
+    let extractedId = params.id;
+    
+    // If params.id is undefined, try to extract from the pathname
+    if (!extractedId) {
+        const matches = location.pathname.match(/\/admin\/posts\/(?:edit|view)\/(\d+)/);
+        if (matches && matches[1]) {
+            extractedId = matches[1];
+        }
+    }
+    
+    // Check if we're in edit mode by looking at the path
+    const isEdit = location.pathname.includes('/edit/') || (extractedId && location.pathname.includes('/posts/'));
     
     const [formData, setFormData] = useState({
         title: '',
@@ -14,40 +29,174 @@ const PostForm = () => {
         published_at: ''
     });
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
+    const [loadingData, setLoadingData] = useState(false);
+    const [message, setMessage] = useState('');
     const [validationErrors, setValidationErrors] = useState({});
 
+    // Debug log
     useEffect(() => {
-        if (isEdit) {
-            loadPost();
-        }
-    }, [id]);
+        console.log('📍 PostForm Debug:', {
+            pathname: location.pathname,
+            params: params,
+            extractedId: extractedId,
+            isEdit: isEdit,
+            fullUrl: window.location.href
+        });
+    }, [location.pathname, params, extractedId]);
 
-    const loadPost = async () => {
+    useEffect(() => {
+        if (isEdit && extractedId) {
+            fetchPost(extractedId);
+        }
+    }, [extractedId, isEdit]);
+
+    // Function to GET a single post for editing
+    const fetchPost = async (postId) => {
         try {
-            setLoading(true);
-            const response = await fetch(`/api/posts/${id}`, {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'include'
-            });
+            setLoadingData(true);
+            const token = localStorage.getItem('token');
             
-            if (!response.ok) {
-                throw new Error('Failed to fetch post');
+            if (!token) {
+                setMessage('No authentication token found. Please log in again.');
+                setLoadingData(false);
+                return;
             }
             
-            const post = await response.json();
-            setFormData({
-                title: post.title || '',
-                description: post.description || '',
-                author: post.author || '',
-                link: post.link || '',
-                published_at: post.published_at ? post.published_at.split('T')[0] : ''
+            console.log(`📡 Fetching post from: /api/admin/posts/${postId}`);
+            
+            const response = await fetch(`/api/admin/posts/${postId}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
             });
-        } catch (err) {
-            setError(err.message);
+
+            console.log('📡 Response status:', response.status);
+
+            if (response.status === 401) {
+                setMessage('Unauthorized. Please log in again.');
+                setTimeout(() => navigate('/admin/login'), 2000);
+                return;
+            }
+
+            if (response.status === 404) {
+                setMessage(`Post with ID ${postId} not found`);
+                return;
+            }
+            
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('📡 Error response:', errorText);
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            console.log('📡 Post data received:', result);
+            
+            // Check the structure - your API might wrap data differently
+            const postData = result.data || result;
+            
+            setFormData({
+                title: postData.title || '',
+                description: postData.description || '',
+                author: postData.author || '',
+                link: postData.link || '',
+                published_at: postData.published_at ? postData.published_at.split('T')[0] : ''
+            });
+            
+            console.log('📡 Form data set:', {
+                title: postData.title,
+                author: postData.author,
+                hasLink: !!postData.link,
+                published_at: postData.published_at
+            });
+        } catch (error) {
+            console.error('❌ Error loading post:', error);
+            setMessage('Failed to load post: ' + error.message);
+        } finally {
+            setLoadingData(false);
+        }
+    };
+
+    // Function to SUBMIT form (create or update)
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setMessage('');
+        setValidationErrors({});
+
+        try {
+            const token = localStorage.getItem('token');
+            
+            if (!token) {
+                throw new Error('No authentication token found. Please log in again.');
+            }
+
+            let url, method;
+            
+            // Determine API endpoint based on current route
+            if (isEdit && extractedId) {
+                // We're editing an existing post
+                url = `/api/admin/posts/update/${extractedId}`;
+                method = 'PUT';
+                console.log(`📤 Sending PUT to: ${url}`);
+            } else {
+                // We're creating a new post
+                url = '/api/admin/posts/create';
+                method = 'POST';
+                console.log(`📤 Sending POST to: ${url}`);
+            }
+
+            console.log('📤 Sending data:', formData);
+
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(formData)
+            });
+
+            console.log('📤 Response status:', response.status);
+
+            if (response.status === 422) {
+                const errorData = await response.json();
+                console.log('📤 Validation errors:', errorData);
+                if (errorData.errors) {
+                    setValidationErrors(errorData.errors);
+                    throw new Error('Validation failed');
+                }
+            }
+
+            if (response.status === 401) {
+                setMessage('Unauthorized. Please log in again.');
+                setTimeout(() => navigate('/admin/login'), 2000);
+                return;
+            }
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('📤 Error response:', errorText);
+                throw new Error(`Failed to save post (Status: ${response.status})`);
+            }
+
+            const result = await response.json();
+            console.log('✅ Success response:', result);
+            
+            setMessage(`Post ${isEdit ? 'updated' : 'created'} successfully!`);
+            
+            // Redirect after successful save
+            setTimeout(() => {
+                navigate('/admin/posts');
+            }, 1500);
+
+        } catch (error) {
+            console.error('❌ Submit error:', error);
+            if (!error.message.includes('Validation failed')) {
+                setMessage(error.message);
+            }
         } finally {
             setLoading(false);
         }
@@ -69,83 +218,37 @@ const PostForm = () => {
         }
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setLoading(true);
-        setError('');
-        setValidationErrors({});
-
-        try {
-            const url = isEdit ? `/api/posts/${id}` : '/api/posts';
-            const method = isEdit ? 'PUT' : 'POST';
-
-            const response = await fetch(url, {
-                method: method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                },
-                credentials: 'include',
-                body: JSON.stringify(formData)
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                if (errorData.errors) {
-                    setValidationErrors(errorData.errors);
-                    throw new Error('Validation failed');
-                }
-                throw new Error(errorData.message || 'Failed to save post');
-            }
-
-            navigate('/posts');
-        } catch (err) {
-            if (!err.message.includes('Validation failed')) {
-                setError(err.message);
-            }
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    if (loading && isEdit) {
+    if (loadingData && isEdit) {
         return (
-            <div className="container mx-auto px-4 py-8 max-w-2xl">
-                <div className="text-center">Loading post data...</div>
+            <div className="post-form-container">
+                <div className="loading">Loading post data...</div>
             </div>
         );
     }
 
     return (
-        <div className="container mx-auto px-4 py-8 max-w-2xl">
-            <div className="mb-6">
-                <Link 
-                    to="/posts" 
-                    className="text-blue-600 hover:text-blue-800 font-medium flex items-center mb-4"
-                >
-                    ← Back to Posts
-                </Link>
-                <h1 className="text-3xl font-bold text-gray-900">
-                    {isEdit ? 'Edit Post' : 'Create New Post'}
-                </h1>
-                <p className="text-gray-600 mt-2">
-                    Excerpt will be automatically generated from the description content.
-                </p>
+        <div className="post-form-container">
+            <div className="page-header">
+                <div>
+                    <Link to="/admin/posts" className="btn-secondary">
+                        ← Back to Posts
+                    </Link>
+                    <h1>{isEdit ? 'Edit Post' : 'Create New Post'}</h1>
+                    <div style={{ fontSize: '12px', color: '#666', marginTop: '5px' }}>
+                        Route: {location.pathname} | ID: {extractedId || 'N/A'} | Mode: {isEdit ? 'Edit' : 'Create'}
+                    </div>
+                </div>
             </div>
 
-            {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
-                    {error}
+            {message && (
+                <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+                    {message}
                 </div>
             )}
 
-            <form onSubmit={handleSubmit} className="bg-white shadow-lg rounded-lg px-8 pt-6 pb-8 mb-4">
-                <div className="mb-6">
-                    <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="title">
-                        Title *
-                    </label>
+            <form onSubmit={handleSubmit} className="post-form">
+                <div className="form-group">
+                    <label htmlFor="title">Title *</label>
                     <input
                         type="text"
                         id="title"
@@ -153,20 +256,17 @@ const PostForm = () => {
                         value={formData.title}
                         onChange={handleChange}
                         required
-                        className={`shadow appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:shadow-outline ${
-                            validationErrors.title ? 'border-red-500' : 'border-gray-300'
-                        }`}
+                        className={validationErrors.title ? 'error' : ''}
                         placeholder="Enter post title"
+                        disabled={loading || loadingData}
                     />
                     {validationErrors.title && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.title[0]}</p>
+                        <div className="form-error">{validationErrors.title[0]}</div>
                     )}
                 </div>
 
-                <div className="mb-6">
-                    <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="author">
-                        Author *
-                    </label>
+                <div className="form-group">
+                    <label htmlFor="author">Author *</label>
                     <input
                         type="text"
                         id="author"
@@ -174,20 +274,17 @@ const PostForm = () => {
                         value={formData.author}
                         onChange={handleChange}
                         required
-                        className={`shadow appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:shadow-outline ${
-                            validationErrors.author ? 'border-red-500' : 'border-gray-300'
-                        }`}
+                        className={validationErrors.author ? 'error' : ''}
                         placeholder="Enter author name"
+                        disabled={loading || loadingData}
                     />
                     {validationErrors.author && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.author[0]}</p>
+                        <div className="form-error">{validationErrors.author[0]}</div>
                     )}
                 </div>
 
-                <div className="mb-6">
-                    <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="link">
-                        Paper Link *
-                    </label>
+                <div className="form-group">
+                    <label htmlFor="link">Paper Link *</label>
                     <input
                         type="url"
                         id="link"
@@ -195,20 +292,17 @@ const PostForm = () => {
                         value={formData.link}
                         onChange={handleChange}
                         required
-                        className={`shadow appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:shadow-outline ${
-                            validationErrors.link ? 'border-red-500' : 'border-gray-300'
-                        }`}
+                        className={validationErrors.link ? 'error' : ''}
                         placeholder="https://example.com/paper.pdf"
+                        disabled={loading || loadingData}
                     />
                     {validationErrors.link && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.link[0]}</p>
+                        <div className="form-error">{validationErrors.link[0]}</div>
                     )}
                 </div>
 
-                <div className="mb-6">
-                    <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="description">
-                        Full Description *
-                    </label>
+                <div className="form-group">
+                    <label htmlFor="description">Description *</label>
                     <textarea
                         id="description"
                         name="description"
@@ -216,45 +310,43 @@ const PostForm = () => {
                         onChange={handleChange}
                         required
                         rows="8"
-                        className={`shadow appearance-none border rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:shadow-outline ${
-                            validationErrors.description ? 'border-red-500' : 'border-gray-300'
-                        }`}
+                        className={validationErrors.description ? 'error' : ''}
                         placeholder="Enter the full description or content of the paper"
+                        disabled={loading || loadingData}
                     />
                     {validationErrors.description && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.description[0]}</p>
+                        <div className="form-error">{validationErrors.description[0]}</div>
                     )}
-                    <p className="text-gray-600 text-xs mt-2">
-                        The first 200 characters will be used as the excerpt/summary.
-                    </p>
+                    <small className="text-muted">
+                        The first 100 characters will be used as the excerpt/summary.
+                    </small>
                 </div>
 
-                <div className="mb-8">
-                    <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="published_at">
-                        Published Date
-                    </label>
+                <div className="form-group">
+                    <label htmlFor="published_at">Published Date</label>
                     <input
                         type="date"
                         id="published_at"
                         name="published_at"
                         value={formData.published_at}
                         onChange={handleChange}
-                        className="shadow appearance-none border border-gray-300 rounded w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                        disabled={loading || loadingData}
                     />
                 </div>
 
-                <div className="flex items-center justify-between">
+                <div className="form-actions">
                     <button
                         type="submit"
-                        disabled={loading}
-                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:shadow-outline transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={loading || loadingData}
+                        className="btn-primary"
                     >
                         {loading ? 'Saving...' : (isEdit ? 'Update Post' : 'Create Post')}
                     </button>
                     <button
                         type="button"
-                        onClick={() => navigate('/posts')}
-                        className="bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:shadow-outline transition duration-200"
+                        onClick={() => navigate('/admin/posts')}
+                        className="btn-secondary"
+                        disabled={loading}
                     >
                         Cancel
                     </button>

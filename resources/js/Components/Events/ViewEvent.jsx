@@ -1,59 +1,191 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import './EventsBackend.css';
 
 const ViewEvent = () => {
-    let paramsID = useParams();
+    // Get params from the URL
+    const params = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const [message, setMessage] = useState('');
 
     useEffect(() => {
-        if (paramsID.id) {
-            fetchEvent();
+        // Debug: Log everything to see what's coming from the URL
+        console.log('📍 ViewEvent Debug:', {
+            params: params,
+            id: params.id,
+            idType: typeof params.id,
+            pathname: location.pathname,
+            fullUrl: window.location.href
+        });
+
+        // Get the ID from params - try different extraction methods
+        let eventId = params.id;
+
+        // If params.id is undefined, try to extract from the pathname
+        if (!eventId) {
+            // Try to extract from /admin/events/view/4
+            const matches = location.pathname.match(/\/admin\/events\/view\/(\d+)/);
+            if (matches && matches[1]) {
+                eventId = matches[1];
+                console.log('Extracted ID from pathname:', eventId);
+            }
         }
-    }, [paramsID.id]);
+        
+        // If still no ID, try looking at all params
+        if (!eventId) {
+            // Check if there's any numeric param
+            for (const key in params) {
+                if (params[key] && /^\d+$/.test(params[key])) {
+                    eventId = params[key];
+                    console.log(`Found numeric ID in params.${key}:`, eventId);
+                    break;
+                }
+            }
+        }
 
-    console.log("ParamsID(EventID): ", paramsID.id)
+        // Validate the ID
+        if (!eventId) {
+            console.error('No event ID found in URL');
+            setMessage('No event ID provided in URL');
+            setLoading(false);
+            return;
+        }
 
-    const fetchEvent = async () => {
+        // Convert to number and ensure it's valid
+        const numericId = parseInt(eventId, 10);
+        if (isNaN(numericId) || numericId <= 0) {
+            console.error('Invalid event ID format:', eventId);
+            setMessage(`Invalid event ID format: "${eventId}"`);
+            setLoading(false);
+            return;
+        }
+
+        // Check for token first
         const token = localStorage.getItem('token');
+        if (!token) {
+            setMessage('No authentication token found. Please log in again.');
+            setLoading(false);
+            // Optionally redirect after a delay
+            setTimeout(() => navigate('/admin/login'), 2000);
+            return;
+        }
+
+        // Fetch the event with the numeric ID
+        fetchEvent(numericId);
+    }, [params, location.pathname]);
+
+    const fetchEvent = async (eventId) => {
         try {
-            const response = await fetch(`/api/admin/event/${paramsID.id}`, {
+            const token = localStorage.getItem('token');
+            
+            console.log(`📡 Fetching event from: /api/admin/event/${eventId}`);
+            
+            const response = await fetch(`/api/admin/event/${eventId}`, {
                 method: 'GET',
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Accept': 'application/json',
+                    'Content-Type': 'application/json',
                 }
             });
-            
-            if (!response.ok) {
-                throw new Error(`Failed to fetch event: ${response.status}`);
+
+            console.log('📡 Response status:', response.status);
+
+            if (response.status === 401) {
+                setMessage('Unauthorized. Please log in again.');
+                setTimeout(() => navigate('/admin/login'), 2000);
+                setLoading(false);
+                return;
             }
-            
+
+            if (response.status === 404) {
+                setMessage(`Event with ID ${eventId} not found`);
+                setLoading(false);
+                return;
+            }
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+            }
+
             const eventData = await response.json();
-            setEvent(eventData);
+            console.log('📡 Event data received:', eventData);
+            
+            // Handle both wrapped and unwrapped responses
+            const eventItem = eventData.data || eventData;
+            setEvent(eventItem);
         } catch (error) {
-            console.error('Error fetching event:', error);
-            setError('Failed to load event: ' + error.message);
+            console.error('❌ Error fetching event:', error);
+            setMessage(error.message);
         } finally {
             setLoading(false);
         }
     };
 
+    const handleDelete = async () => {
+        if (!window.confirm(`Are you sure you want to delete "${event?.title}"?`)) {
+            return;
+        }
+
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`/api/admin/event/delete/${event.id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            setMessage('Event deleted successfully');
+            setTimeout(() => navigate('/admin/events'), 1500);
+        } catch (error) {
+            setMessage('Failed to delete event: ' + error.message);
+        }
+    };
+
+    // Image URL helper
+    const getEventImage = (imagePath) => {
+        if (!imagePath) return null;
+        
+        const isLocal = window.location.hostname === 'localhost' || 
+                        window.location.hostname === '127.0.0.1';
+        
+        const filename = imagePath.split('/').pop();
+        
+        if (isLocal) {
+            return `/storage/events/${filename}`;
+        } else {
+            return `https://www.dolamichest.com/event_creation_images/${filename}`;
+        }
+    };
+
     const formatDate = (dateString) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
+        if (!dateString) return 'Date not set';
+        try {
+            return new Date(dateString).toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        } catch (e) {
+            return 'Invalid date';
+        }
     };
 
     const formatCurrency = (amount) => {
+        if (!amount || amount === 0) return 'Free';
         return new Intl.NumberFormat('en-US', {
             style: 'currency',
             currency: 'USD'
@@ -68,15 +200,19 @@ const ViewEvent = () => {
         );
     }
 
-    if (error) {
+    if (!event && message) {
         return (
             <div className="events-container">
-                <div className="error-message">
-                    <h2>Error</h2>
-                    <p>{error}</p>
-                    <button onClick={() => navigate('/admin/events')} className="btn-primary">
-                        Back to Events
-                    </button>
+                <div className="page-header">
+                    <div>
+                        <Link to="/admin/events" className="btn-secondary">
+                            ← Back to Events
+                        </Link>
+                        <h1>Event Not Found</h1>
+                    </div>
+                </div>
+                <div className="message error">
+                    {message}
                 </div>
             </div>
         );
@@ -85,12 +221,16 @@ const ViewEvent = () => {
     if (!event) {
         return (
             <div className="events-container">
-                <div className="error-message">
-                    <h2>Event Not Found</h2>
-                    <p>The event you're looking for doesn't exist.</p>
-                    <button onClick={() => navigate('/admin/events')} className="btn-primary">
-                        Back to Events
-                    </button>
+                <div className="page-header">
+                    <div>
+                        <Link to="/admin/events" className="btn-secondary">
+                            ← Back to Events
+                        </Link>
+                        <h1>Error</h1>
+                    </div>
+                </div>
+                <div className="message error">
+                    Event data could not be loaded
                 </div>
             </div>
         );
@@ -98,22 +238,34 @@ const ViewEvent = () => {
 
     return (
         <div className="events-container">
-            <div className="view-event-header">
-                <div className="header-actions">
-                    <button onClick={() => navigate('/admin/events')} className="back-btn">
+            <div className="page-header">
+                <div>
+                    <Link to="/admin/events" className="btn-secondary">
                         ← Back to Events
-                    </button>
-                    <div className="action-buttons">
-                        <Link to={`/admin/events/edit/${event.id}`} className="btn-edit">
-                            Edit Event
-                        </Link>
-                        <Link to="/admin/events/create" className="btn-primary">
-                            Create New Event
-                        </Link>
-                    </div>
+                    </Link>
+                    <h1>{event.title}</h1>
                 </div>
-                <h1>{event.title}</h1>
+                <div className="actions">
+                    <Link
+                        to={`/admin/events/edit/${event.id}`}
+                        className="btn-edit"
+                    >
+                        Edit
+                    </Link>
+                    <button
+                        onClick={handleDelete}
+                        className="btn-delete"
+                    >
+                        Delete
+                    </button>
+                </div>
             </div>
+
+            {message && (
+                <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+                    {message}
+                </div>
+            )}
 
             <div className="event-view-container">
                 {/* Hero Section with Image */}
@@ -121,25 +273,26 @@ const ViewEvent = () => {
                     {event.featured_image ? (
                         <div className="event-image-container">
                             <img 
-                                src={`/storage/${event.featured_image}`} 
+                                src={getEventImage(event.featured_image)} 
                                 alt={event.title}
                                 className="event-hero-image"
                                 onError={(e) => {
-                                    e.target.src = `/${event.featured_image}`;
+                                    console.log('Image failed to load:', e.target.src);
+                                    e.target.onerror = null;
+                                    e.target.src = 'https://via.placeholder.com/800x400?text=Event+Image';
                                 }}
                             />
                         </div>
                     ) : (
                         <div className="event-image-placeholder">
                             <div className="placeholder-content">
-                                <i className="fas fa-calendar-alt"></i>
+                                <span>📅</span>
                                 <p>No Image Available</p>
                             </div>
                         </div>
                     )}
                 </div>
 
-                {/* Event Details Grid */}
                 <div className="event-details-grid">
                     {/* Main Content */}
                     <div className="event-main-content">
@@ -148,7 +301,7 @@ const ViewEvent = () => {
                             <div className="description-content">
                                 <p className="short-description">{event.short_description}</p>
                                 <div className="full-description">
-                                    {event.description.split('\n').map((paragraph, index) => (
+                                    {event.description?.split('\n').map((paragraph, index) => (
                                         <p key={index}>{paragraph}</p>
                                     ))}
                                 </div>
@@ -158,7 +311,7 @@ const ViewEvent = () => {
                         <section className="event-section">
                             <h2>Event Details</h2>
                             <div className="details-content">
-                                {event.details.split('\n').map((paragraph, index) => (
+                                {event.details?.split('\n').map((paragraph, index) => (
                                     <p key={index}>{paragraph}</p>
                                 ))}
                             </div>
@@ -171,62 +324,27 @@ const ViewEvent = () => {
                             <h3>Event Information</h3>
                             <div className="info-grid">
                                 <div className="info-item">
-                                    <span className="info-label">
-                                        <i className="fas fa-calendar"></i>
-                                        Start Date
-                                    </span>
+                                    <span className="info-label">Start Date</span>
                                     <span className="info-value">{formatDate(event.start_date)}</span>
                                 </div>
                                 <div className="info-item">
-                                    <span className="info-label">
-                                        <i className="fas fa-calendar-check"></i>
-                                        End Date
-                                    </span>
+                                    <span className="info-label">End Date</span>
                                     <span className="info-value">{formatDate(event.end_date)}</span>
                                 </div>
                                 <div className="info-item">
-                                    <span className="info-label">
-                                        <i className="fas fa-map-marker-alt"></i>
-                                        Location
-                                    </span>
+                                    <span className="info-label">Location</span>
                                     <span className="info-value">{event.location}</span>
                                 </div>
                                 <div className="info-item">
-                                    <span className="info-label">
-                                        <i className="fas fa-tag"></i>
-                                        Price
-                                    </span>
-                                    <span className="info-value">
-                                        {event.event_fee ? formatCurrency(event.event_fee) : 'Free'}
-                                    </span>
+                                    <span className="info-label">Price</span>
+                                    <span className="info-value">{formatCurrency(event.event_fee)}</span>
                                 </div>
                                 {event.available_slots && (
                                     <div className="info-item">
-                                        <span className="info-label">
-                                            <i className="fas fa-users"></i>
-                                            Available Slots
-                                        </span>
+                                        <span className="info-label">Available Slots</span>
                                         <span className="info-value">{event.available_slots}</span>
                                     </div>
                                 )}
-                            </div>
-                        </div>
-
-                        {/* Quick Actions */}
-                        <div className="action-card">
-                            <h3>Quick Actions</h3>
-                            <div className="action-buttons-vertical">
-                                <Link to={`/admin/events/edit/${event.id}`} className="btn-edit full-width">
-                                    <i className="fas fa-edit"></i>
-                                    Edit Event
-                                </Link>
-                                <button 
-                                    onClick={() => navigate('/admin/events')}
-                                    className="btn-secondary full-width"
-                                >
-                                    <i className="fas fa-list"></i>
-                                    Back to List
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -236,4 +354,4 @@ const ViewEvent = () => {
     );
 };
 
-export default ViewEvent
+export default ViewEvent;

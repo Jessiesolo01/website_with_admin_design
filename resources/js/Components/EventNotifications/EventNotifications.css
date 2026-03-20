@@ -1,6 +1,7 @@
 /* EventsNotification.css */
 .events-ticker-container {
-  background-color: #b30000;
+  /* background-color: #b30000; */
+    background-color: #212EA0;
   color: white;
   padding: 10px 0;
   overflow: hidden;
@@ -16,7 +17,10 @@
 }
 
 .ticker-label {
-  background-color: #8a0000;
+  /* background-color: #8a0000; */
+
+    background-color: #212EA0;
+
   padding: 0 15px;
   font-weight: bold;
   white-space: nowrap;
@@ -120,4 +124,24 @@
   .events-ticker-container {
     min-height: 32px;
   }
+}
+
+/* Add this to your EventNotifications.css temporarily */
+/* .events-ticker-container { */
+  /* display: none; Hide it completely */
+/* } */
+
+/* Show only when we have events */
+/* .events-ticker-container.has-events { */
+  /* display: flex; Show it */
+/* } */
+
+/* .events-ticker-container:empty,
+.events-ticker-container[style*="display: none"] {
+  display: none !important;
+} */
+
+.events-ticker-container {
+    /* ... keep existing styles ... */
+    margin-top: 0; /* No margin, will be at very top */
 }

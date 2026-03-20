@@ -210,7 +210,9 @@
         <!-- Header -->
         <div class="email-header">
             <div class="logo-container">
-                <img src="../../js/assets/dolamichest-logo.jpeg" class="logo-img" alt="Dolamichest Logo">
+                <!-- <img src="../../js/assets/dolamichest-logo.jpeg" class="logo-img" alt="Dolamichest Logo"> -->
+                <img src="https://www.dolamichest.com/assets/dolamichest-logo.jpeg" class="logo-img" alt="Dolamichest Logo">
+
             </div>
             <h1>{{ $appName }}</h1>
             <p>Your New Account Has Been Created</p>

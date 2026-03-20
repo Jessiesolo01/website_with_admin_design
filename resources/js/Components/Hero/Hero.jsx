@@ -26,7 +26,7 @@ const Hero = () => {
       backgroundImage: slide2
     },
     {
-      title: "Digital Forensic",
+      title: "Digital Forensics",
       description: "Forensic Analysis, Fraud Investigation, Identity Theft Forensic",
       backgroundImage: slide3
     },

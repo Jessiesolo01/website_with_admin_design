@@ -1,192 +1,292 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import './PostsBackend.css';
 
 const PostView = () => {
-    const { id } = useParams();
+    // Get params from the URL
+    const params = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const [post, setPost] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [isAdmin, setIsAdmin] = useState(false);
+    const [message, setMessage] = useState('');
 
     useEffect(() => {
-        loadPost();
-        checkAdminStatus();
-    }, [id]);
+        // Debug: Log everything to see what's coming from the URL
+        console.log('📍 PostView Debug:', {
+            params: params,
+            id: params.id,
+            idType: typeof params.id,
+            pathname: location.pathname,
+            fullUrl: window.location.href
+        });
 
-    const loadPost = async () => {
-        try {
-            setLoading(true);
-            const response = await fetch(`/api/posts/${id}`, {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'include'
-            });
-            
-            if (!response.ok) {
-                throw new Error('Failed to fetch post');
+        // Get the ID from params - it might be under different names
+        let postId = params.id; // Try the most common name first
+        
+        // If params.id is undefined, try to extract from the pathname
+        if (!postId) {
+            // Try to extract from /admin/posts/view/4
+            const matches = location.pathname.match(/\/admin\/posts\/view\/(\d+)/);
+            if (matches && matches[1]) {
+                postId = matches[1];
+                console.log('Extracted ID from pathname:', postId);
             }
+        }
+        
+        // If still no ID, try looking at all params
+        if (!postId) {
+            // Check if there's any numeric param
+            for (const key in params) {
+                if (params[key] && /^\d+$/.test(params[key])) {
+                    postId = params[key];
+                    console.log(`Found numeric ID in params.${key}:`, postId);
+                    break;
+                }
+            }
+        }
+
+        // Validate the ID
+        if (!postId) {
+            console.error('No post ID found in URL');
+            setMessage('No post ID provided in URL');
+            setLoading(false);
+            return;
+        }
+
+        // Convert to number and ensure it's valid
+        const numericId = parseInt(postId, 10);
+        if (isNaN(numericId) || numericId <= 0) {
+            console.error('Invalid post ID format:', postId);
+            setMessage(`Invalid post ID format: "${postId}"`);
+            setLoading(false);
+            return;
+        }
+
+        // Fetch the post with the numeric ID
+        fetchPost(numericId);
+    }, [params, location.pathname]);
+
+    const fetchPost = async (postId) => {
+        try {
+            const token = localStorage.getItem('token');
             
+            if (!token) {
+                setMessage('No authentication token found. Please log in again.');
+                setLoading(false);
+                return;
+            }
+
+            console.log(`📡 Fetching post from: /api/admin/posts/${postId}`);
+            
+            const response = await fetch(`/api/admin/posts/${postId}`, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                }
+            });
+
+            console.log('📡 Response status:', response.status);
+
+            if (response.status === 401) {
+                setMessage('Unauthorized. Please log in again.');
+                // Optionally redirect to login
+                // navigate('/login');
+                setLoading(false);
+                return;
+            }
+
+            if (response.status === 404) {
+                setMessage(`Post with ID ${postId} not found`);
+                setLoading(false);
+                return;
+            }
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+            }
+
             const postData = await response.json();
-            setPost(postData);
-        } catch (err) {
-            setError(err.message);
+            console.log('📡 Post data received:', postData);
+            
+            // Handle both wrapped and unwrapped responses
+            const postItem = postData.data || postData;
+            setPost(postItem);
+        } catch (error) {
+            console.error('❌ Error fetching post:', error);
+            setMessage(error.message);
         } finally {
             setLoading(false);
         }
     };
 
-    const checkAdminStatus = async () => {
-        try {
-            const response = await fetch('/api/posts', {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'include'
-            });
-            
-            if (response.ok) {
-                setIsAdmin(true);
-            }
-        } catch {
-            setIsAdmin(false);
-        }
-    };
-
-    // Generate excerpt from description
-    const generateExcerpt = (description) => {
-        const text = description.replace(/<[^>]*>/g, '');
-        const cleanText = text.replace(/\s+/g, ' ').trim();
-        
-        if (cleanText.length <= 200) {
-            return cleanText;
-        }
-        
-        return cleanText.substring(0, 200) + '...';
-    };
-
     const handleDelete = async () => {
-        if (!window.confirm('Are you sure you want to delete this post?')) {
+        if (!window.confirm(`Are you sure you want to delete "${post?.title}"?`)) {
             return;
         }
 
         try {
-            const response = await fetch(`/api/posts/${id}`, {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`/api/admin/posts/delete/${post.id}`, {
                 method: 'DELETE',
                 headers: {
+                    'Authorization': `Bearer ${token}`,
                     'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                },
-                credentials: 'include'
+                }
             });
-            
+
             if (!response.ok) {
-                throw new Error('Failed to delete post');
+                throw new Error(`HTTP error! status: ${response.status}`);
             }
-            
-            navigate('/posts');
-        } catch (err) {
-            setError(err.message);
+
+            setMessage('Post deleted successfully');
+            setTimeout(() => navigate('/admin/posts'), 1500);
+        } catch (error) {
+            setMessage('Failed to delete post: ' + error.message);
         }
     };
 
-    if (loading) return <div className="text-center py-8">Loading post...</div>;
-    
-    if (error) return (
-        <div className="container mx-auto px-4 py-8">
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-                {error}
-            </div>
-        </div>
-    );
+    const formatDate = (dateString) => {
+        if (!dateString) return 'Not published';
+        try {
+            return new Date(dateString).toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        } catch (e) {
+            return 'Invalid date';
+        }
+    };
 
-    if (!post) return (
-        <div className="container mx-auto px-4 py-8">
-            <div className="text-center text-gray-500">Post not found</div>
-        </div>
-    );
+    if (loading) {
+        return (
+            <div className="post-view-container">
+                <div className="loading">Loading post...</div>
+            </div>
+        );
+    }
+
+    if (!post && message) {
+        return (
+            <div className="post-view-container">
+                <div className="page-header">
+                    <div>
+                        <Link to="/admin/posts" className="btn-secondary">
+                            ← Back to Posts
+                        </Link>
+                        <h1>Post Not Found</h1>
+                    </div>
+                </div>
+                <div className="message error">
+                    {message}
+                </div>
+            </div>
+        );
+    }
+
+    if (!post) {
+        return (
+            <div className="post-view-container">
+                <div className="page-header">
+                    <div>
+                        <Link to="/admin/posts" className="btn-secondary">
+                            ← Back to Posts
+                        </Link>
+                        <h1>Error</h1>
+                    </div>
+                </div>
+                <div className="message error">
+                    Post data could not be loaded
+                </div>
+            </div>
+        );
+    }
 
     return (
-        <div className="container mx-auto px-4 py-8 max-w-4xl">
-            <div className="mb-6">
-                <Link 
-                    to="/posts" 
-                    className="text-blue-600 hover:text-blue-800 font-medium flex items-center mb-4"
-                >
-                    ← Back to Posts
-                </Link>
-                
-                <div className="flex justify-between items-start">
-                    <div>
-                        <h1 className="text-4xl font-bold text-gray-900 mb-2">{post.title}</h1>
-                        <p className="text-xl text-gray-600 mb-4">By: {post.author}</p>
-                        
-                        {post.published_at && (
-                            <p className="text-gray-500 mb-6">
-                                Published on: {new Date(post.published_at).toLocaleDateString('en-US', {
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric'
-                                })}
-                            </p>
-                        )}
-                    </div>
-                    
-                    {isAdmin && (
-                        <div className="space-x-2">
-                            <Link
-                                to={`/posts/${post.id}/edit`}
-                                className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200"
-                            >
-                                Edit
-                            </Link>
-                            <button
-                                onClick={handleDelete}
-                                className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200"
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    )}
+        <div className="post-view-container">
+            <div className="page-header">
+                <div>
+                    <Link to="/admin/posts" className="btn-secondary">
+                        ← Back to Posts
+                    </Link>
+                    <h1>{post.title}</h1>
+                </div>
+                <div className="actions">
+                    <Link
+                        to={`/admin/posts/edit/${post.id}`}
+                        className="btn-edit"
+                    >
+                        Edit
+                    </Link>
+                    <button
+                        onClick={handleDelete}
+                        className="btn-delete"
+                    >
+                        Delete
+                    </button>
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg shadow-lg p-8 border border-gray-200">
-                <div className="mb-8">
-                    <h2 className="text-2xl font-semibold text-gray-800 mb-4">Summary</h2>
-                    <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
-                        <p className="text-gray-700 whitespace-pre-line leading-relaxed">
-                            {generateExcerpt(post.description)}
-                        </p>
+            {message && (
+                <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+                    {message}
+                </div>
+            )}
+
+            <div className="post-content">
+                <div className="post-meta">
+                    <div className="meta-item">
+                        <span className="meta-label">Author</span>
+                        <span className="meta-value">{post.author}</span>
+                    </div>
+                    <div className="meta-item">
+                        <span className="meta-label">Published Date</span>
+                        <span className="meta-value">{formatDate(post.published_at)}</span>
+                    </div>
+                    <div className="meta-item">
+                        <span className="meta-label">Paper Link</span>
+                        <span className="meta-value">
+                            {post.link ? (
+                                <a 
+                                    href={post.link} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="btn-paper"
+                                >
+                                    Open Paper
+                                </a>
+                            ) : 'No link available'}
+                        </span>
                     </div>
                 </div>
 
-                <div className="mb-8">
-                    <h2 className="text-2xl font-semibold text-gray-800 mb-4">Full Description</h2>
-                    <div className="prose max-w-none">
-                        <p className="text-gray-700 whitespace-pre-line leading-relaxed text-lg">
-                            {post.description}
-                        </p>
+                <div className="post-description-section">
+                    <h2>Description</h2>
+                    <div className="post-description">
+                        {post.description ? (
+                            <div dangerouslySetInnerHTML={{ __html: post.description }} />
+                        ) : (
+                            <p className="text-gray-500">No description available.</p>
+                        )}
                     </div>
                 </div>
 
-                <div className="border-t border-gray-200 pt-6">
-                    <a 
-                        href={post.link} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200"
-                    >
-                        <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                        </svg>
-                        Read Full Paper
-                    </a>
-                </div>
+                {post.link && (
+                    <div className="form-actions">
+                        <a 
+                            href={post.link} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="btn-primary"
+                        >
+                            Read Full Paper
+                        </a>
+                    </div>
+                )}
             </div>
         </div>
     );

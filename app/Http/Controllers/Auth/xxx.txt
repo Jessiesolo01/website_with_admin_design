@@ -1,0 +1,1523 @@
+why are my get post/update post, get event/update events not working. The update are not working because of the get in volved but delet works well
+
+public function getEvent(Request $request, $id) // Add int type-hint
+{
+    if (!$request->user()->isAdmin()) {
+        return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
+    }
+    try {
+        $event = Event::with(['user' => function ($query) {
+            $query->select('id', 'name', 'email'); // Only select needed fields
+        }])->find($id);
+
+        if (!$event) {
+            return response()->json(['message' => 'Event not found'], 404);
+        }
+
+        return response()->json($event);
+    } catch (\Exception $e) {
+        \Log::error('Error fetching event: ' . $e->getMessage());
+        return response()->json(['message' => 'Server error: ' . $e->getMessage()], 500);
+    }
+}
+    
+
+    public function updateEvent(Request $request, $id)
+    {
+        if (!$request->user()->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
+        }
+        $event = Event::find($id);
+
+        if (!$event) {
+            return response()->json(['message' => 'Event not found'], 404);
+        }
+
+        // Check if user is admin and owns the event
+        // if (!$request->user()->isAdmin() || $event->user_id !== $request->user()->id) {
+        //     return response()->json(['message' => 'Unauthorized'], 403);
+        // }
+
+        $validator = Validator::make($request->all(), [
+            'title' => 'sometimes|string|max:255',
+            'short_description' => 'sometimes|string|max:500',
+            'description' => 'sometimes|string',
+            'start_date' => 'sometimes|date',
+            'end_date' => 'sometimes|date|after:start_date',
+            'location' => 'sometimes|string|max:255',
+            'featured_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'event_fee' => 'nullable|numeric|min:0',
+            'available_slots' => 'nullable|integer|min:1',
+            'details' => 'sometimes|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $eventData = $request->all();
+
+        // Handle image upload
+        if ($request->hasFile('featured_image')) {
+            // Delete old image
+            if ($event->featured_image) {
+                Storage::disk('public')->delete($event->featured_image);
+            }
+            $eventData['featured_image'] = $request->file('featured_image')->store('events', 'public');
+        }
+
+        $event->update($eventData);
+
+        return response()->json($event);
+    }
+
+    public function deleteEvent(Request $request, $id)
+    {
+        if (!$request->user()->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
+        }
+        $event = Event::find($id);
+
+        if (!$event) {
+            return response()->json(['message' => 'Event not found'], 404);
+        }
+
+        // // Check if user is admin and owns the event
+        // if (!$request->user()->isAdmin() || $event->user_id !== $request->user()->id) {
+        //     return response()->json(['message' => 'Unauthorized'], 403);
+        // }
+
+        // Delete associated image
+        if ($event->featured_image) {
+            Storage::disk('public')->delete($event->featured_image);
+        }
+
+        $event->delete();
+
+        return response()->json(['message' => 'Event deleted successfully']);
+    }
+
+    public function viewPost(Request $request, $id)
+    {
+        if (!$request->user()->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
+        }
+        $post = Post::findOrFail($id);
+        
+        // // Mark as read when viewing
+        // if (is_null($submission->read_at)) {
+        //     $submission->update(['read_at' => now(), 'status' => 'read']);
+        // }
+        
+        return response()->json($post);
+    }
+
+    public function deletePost(Request $request, $id)
+    {
+        if (!$request->user()->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
+        }
+        $post = Post::findOrFail($id);
+        $post->delete();
+
+        return response()->json(['message' => 'Post deleted successfully']);
+    }
+
+public function updatePost(Request $request, int $id): JsonResponse
+    {
+        if (!$request->user()->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized. Admin access required.'], 403);
+        }
+        try {
+            $post = Post::find($id);
+            
+            if (!$post) {
+                return response()->json(['message' => 'Post not found'], 404);
+            }
+
+            $validator = Validator::make($request->all(), [
+                'title' => 'sometimes|string|max:255',
+                'description' => 'sometimes|string',
+                'author' => 'sometimes|string|max:255',
+                'link' => 'sometimes|url',
+                'published_at' => 'nullable|date'
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors()
+                ], 422);
+            }
+
+            $post->update($request->all());
+
+            return response()->json([
+                'message' => 'Post updated successfully',
+                'post' => $post
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Error updating post: ' . $e->getMessage());
+            return response()->json(['message' => 'Server error'], 500);
+        }
+    }
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import './EventsBackend.css';
+
+const ViewEvent = () => {
+    let paramsID = useParams();
+    const navigate = useNavigate();
+    const [event, setEvent] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        if (paramsID.id) {
+            fetchEvent();
+        }
+    }, [paramsID.id]);
+
+    console.log("ParamsID(EventID): ", paramsID.id)
+
+    const fetchEvent = async () => {
+        const token = localStorage.getItem('token');
+        try {
+            const response = await fetch(`/api/admin/event/${paramsID.id}`, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
+            });
+            
+            if (!response.ok) {
+                throw new Error(`Failed to fetch event: ${response.status}`);
+            }
+            
+            const eventData = await response.json();
+            setEvent(eventData);
+        } catch (error) {
+            console.error('Error fetching event:', error);
+            setError('Failed to load event: ' + error.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const formatDate = (dateString) => {
+        return new Date(dateString).toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
+    const formatCurrency = (amount) => {
+        return new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: 'USD'
+        }).format(amount);
+    };
+
+    if (loading) {
+        return (
+            <div className="events-container">
+                <div className="loading">Loading event...</div>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="events-container">
+                <div className="error-message">
+                    <h2>Error</h2>
+                    <p>{error}</p>
+                    <button onClick={() => navigate('/admin/events')} className="btn-primary">
+                        Back to Events
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    if (!event) {
+        return (
+            <div className="events-container">
+                <div className="error-message">
+                    <h2>Event Not Found</h2>
+                    <p>The event you're looking for doesn't exist.</p>
+                    <button onClick={() => navigate('/admin/events')} className="btn-primary">
+                        Back to Events
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="events-container">
+            <div className="view-event-header">
+                <div className="header-actions">
+                    <button onClick={() => navigate('/admin/events')} className="back-btn">
+                        ← Back to Events
+                    </button>
+                    <div className="action-buttons">
+                        <Link to={`/admin/events/edit/${event.id}`} className="btn-edit">
+                            Edit Event
+                        </Link>
+                        <Link to="/admin/events/create" className="btn-primary">
+                            Create New Event
+                        </Link>
+                    </div>
+                </div>
+                <h1>{event.title}</h1>
+            </div>
+
+            <div className="event-view-container">
+                {/* Hero Section with Image */}
+                <div className="event-hero">
+                    {event.featured_image ? (
+                        <div className="event-image-container">
+                            <img 
+                                src={`/storage/${event.featured_image}`} 
+                                alt={event.title}
+                                className="event-hero-image"
+                                onError={(e) => {
+                                    e.target.src = `/${event.featured_image}`;
+                                }}
+                            />
+                        </div>
+                    ) : (
+                        <div className="event-image-placeholder">
+                            <div className="placeholder-content">
+                                <i className="fas fa-calendar-alt"></i>
+                                <p>No Image Available</p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Event Details Grid */}
+                <div className="event-details-grid">
+                    {/* Main Content */}
+                    <div className="event-main-content">
+                        <section className="event-section">
+                            <h2>Event Description</h2>
+                            <div className="description-content">
+                                <p className="short-description">{event.short_description}</p>
+                                <div className="full-description">
+                                    {event.description.split('\n').map((paragraph, index) => (
+                                        <p key={index}>{paragraph}</p>
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+
+                        <section className="event-section">
+                            <h2>Event Details</h2>
+                            <div className="details-content">
+                                {event.details.split('\n').map((paragraph, index) => (
+                                    <p key={index}>{paragraph}</p>
+                                ))}
+                            </div>
+                        </section>
+                    </div>
+
+                    {/* Sidebar */}
+                    <div className="event-sidebar">
+                        <div className="info-card">
+                            <h3>Event Information</h3>
+                            <div className="info-grid">
+                                <div className="info-item">
+                                    <span className="info-label">
+                                        <i className="fas fa-calendar"></i>
+                                        Start Date
+                                    </span>
+                                    <span className="info-value">{formatDate(event.start_date)}</span>
+                                </div>
+                                <div className="info-item">
+                                    <span className="info-label">
+                                        <i className="fas fa-calendar-check"></i>
+                                        End Date
+                                    </span>
+                                    <span className="info-value">{formatDate(event.end_date)}</span>
+                                </div>
+                                <div className="info-item">
+                                    <span className="info-label">
+                                        <i className="fas fa-map-marker-alt"></i>
+                                        Location
+                                    </span>
+                                    <span className="info-value">{event.location}</span>
+                                </div>
+                                <div className="info-item">
+                                    <span className="info-label">
+                                        <i className="fas fa-tag"></i>
+                                        Price
+                                    </span>
+                                    <span className="info-value">
+                                        {event.event_fee ? formatCurrency(event.event_fee) : 'Free'}
+                                    </span>
+                                </div>
+                                {event.available_slots && (
+                                    <div className="info-item">
+                                        <span className="info-label">
+                                            <i className="fas fa-users"></i>
+                                            Available Slots
+                                        </span>
+                                        <span className="info-value">{event.available_slots}</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Quick Actions */}
+                        <div className="action-card">
+                            <h3>Quick Actions</h3>
+                            <div className="action-buttons-vertical">
+                                <Link to={`/admin/events/edit/${event.id}`} className="btn-edit full-width">
+                                    <i className="fas fa-edit"></i>
+                                    Edit Event
+                                </Link>
+                                <button 
+                                    onClick={() => navigate('/admin/events')}
+                                    className="btn-secondary full-width"
+                                >
+                                    <i className="fas fa-list"></i>
+                                    Back to List
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default ViewEvent
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import './EventDetails.css';
+import defaultEventImage from '../../assets/training.jpg';
+
+const EventDetails = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [event, setEvent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetchEventDetails();
+  }, [id]);
+
+  const fetchEventDetails = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`/api/event/${id}`);
+      
+      if (!response.ok) {
+        throw new Error('Event not found');
+      }
+      
+      const eventData = await response.json();
+      setEvent(eventData);
+    } catch (error) {
+      setError(error.message);
+      console.error('Error fetching event details:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'Date not set';
+    try {
+      return new Date(dateString).toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (e) {
+      return 'Invalid date';
+    }
+  };
+
+  const formatCurrency = (amount) => {
+    if (!amount || amount === 0) return 'Free';
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(amount);
+  };
+
+  const isEventUpcomingOrCurrent = () => {
+    if (!event?.end_date) return true;
+    const now = new Date();
+    const endDate = new Date(event.end_date);
+    return endDate >= now;
+  };
+
+  if (loading) {
+    return (
+      <div className="event-details-container">
+        <div className="loading">
+          <div className="loading-spinner"></div>
+          <p>Loading event details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !event) {
+    return (
+      <div className="event-details-container">
+        <div className="error-state">
+          <h2>Event Not Found</h2>
+          <p>{error || 'The event you are looking for does not exist.'}</p>
+          <button onClick={() => navigate('/events/list')} className="back-btn">
+            ← Back to Events
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="event-details-container">
+      <button onClick={() => navigate('/events/list')} className="back-btn">
+        ← Back to All Events
+      </button>
+
+      <div className="event-header">
+        <div className="event-image">
+          <img 
+            src={event.featured_image ? `/storage/${event.featured_image}` : defaultEventImage}
+            alt={event.title}
+          />
+          {!isEventUpcomingOrCurrent() && (
+            <div className="event-badge past-event">
+              Past Event
+            </div>
+          )}
+        </div>
+        
+        <div className="event-info">
+          <h1>{event.title}</h1>
+          
+          <div className="event-meta-grid">
+            <div className="meta-item">
+              <div className="meta-label">Date & Time</div>
+              <div className="meta-value">
+                {formatDate(event.start_date)}
+                {event.end_date && event.end_date !== event.start_date && (
+                  <span> to {formatDate(event.end_date)}</span>
+                )}
+              </div>
+            </div>
+            
+            <div className="meta-item">
+              <div className="meta-label">Location</div>
+              <div className="meta-value">{event.location || 'Location to be announced'}</div>
+            </div>
+            
+            <div className="meta-item">
+              <div className="meta-label">Price</div>
+              <div className={`meta-value price ${event.event_fee ? 'paid' : 'free'}`}>
+                {formatCurrency(event.event_fee)}
+              </div>
+            </div>
+            
+            {event.available_slots && (
+              <div className="meta-item">
+                <div className="meta-label">Available Slots</div>
+                <div className="meta-value">{event.available_slots}</div>
+              </div>
+            )}
+            
+            {!isEventUpcomingOrCurrent() && (
+              <div className="meta-item">
+                <div className="meta-label">Status</div>
+                <div className="meta-value status-past">This event has ended</div>
+              </div>
+            )}
+          </div>
+          
+          {isEventUpcomingOrCurrent() ? (
+            <button className="register-btn">
+              Register Now
+            </button>
+          ) : (
+            <button className="register-btn ended" disabled>
+              Event Ended
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="event-content">
+        {event.short_description && (
+          <div className="content-section">
+            <h2>About This Event</h2>
+            <p className="short-description">{event.short_description}</p>
+          </div>
+        )}
+        
+        {event.description && (
+          <div className="content-section">
+            <h2>Description</h2>
+            <div className="description-content">
+              {event.description.split('\n').map((paragraph, index) => (
+                <p key={index}>{paragraph || <br />}</p>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        {event.details && (
+          <div className="content-section">
+            <h2>Event Details</h2>
+            <div className="details-content">
+              {event.details.split('\n').map((paragraph, index) => (
+                <p key={index}>{paragraph || <br />}</p>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        {!event.short_description && !event.description && !event.details && (
+          <div className="content-section">
+            <h2>About This Event</h2>
+            <p className="short-description">More details about this event will be announced soon.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default EventDetails;
+
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import './PostsBackend.css';
+
+const PostView = () => {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const [post, setPost] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [message, setMessage] = useState('');
+
+    useEffect(() => {
+        console.log('📍 PostView Route:', {
+            pathname: location.pathname,
+            id: id,
+            fullPath: window.location.href
+        });
+        fetchPost();
+    }, [id]);
+
+    const fetchPost = async () => {
+        try {
+            const token = localStorage.getItem('token');
+            console.log(`📡 Fetching post from: /api/admin/posts/${id}`);
+            
+            const response = await fetch(`/api/admin/posts/${id}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
+            });
+
+            console.log('📡 Response status:', response.status);
+
+            if (response.status === 404) {
+                setMessage('Post not found');
+                setLoading(false);
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const postData = await response.json();
+            console.log('📡 Post data received:', postData);
+            
+            const postItem = postData.data || postData;
+            setPost(postItem);
+        } catch (error) {
+            console.error('❌ Error fetching post:', error);
+            setMessage(error.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!window.confirm(`Are you sure you want to delete "${post?.title}"?`)) {
+            return;
+        }
+
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`/api/admin/posts/delete/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            setMessage('Post deleted successfully');
+            setTimeout(() => navigate('/admin/posts'), 1500);
+        } catch (error) {
+            setMessage('Failed to delete post: ' + error.message);
+        }
+    };
+
+    const formatDate = (dateString) => {
+        if (!dateString) return 'Not published';
+        return new Date(dateString).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+    };
+
+    if (loading) return <div className="loading">Loading post...</div>;
+
+    if (!post && message) return (
+        <div className="post-view-container">
+            <div className="page-header">
+                <div>
+                    <Link to="/admin/posts" className="btn-secondary">
+                        ← Back to Posts
+                    </Link>
+                    <h1>Post Not Found</h1>
+                </div>
+            </div>
+            <div className="message error">
+                {message}
+            </div>
+        </div>
+    );
+
+    return (
+        <div className="post-view-container">
+            <div className="page-header">
+                <div>
+                    <Link to="/admin/posts" className="btn-secondary">
+                        ← Back to Posts
+                    </Link>
+                    <h1>{post.title}</h1>
+                </div>
+                <div className="actions">
+                    <Link
+                        to={`/admin/posts/edit/${post.id}`}
+                        className="btn-edit"
+                    >
+                        Edit
+                    </Link>
+                    <button
+                        onClick={handleDelete}
+                        className="btn-delete"
+                    >
+                        Delete
+                    </button>
+                </div>
+            </div>
+
+            {message && (
+                <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+                    {message}
+                </div>
+            )}
+
+            <div className="post-content">
+                <div className="post-meta">
+                    <div className="meta-item">
+                        <span className="meta-label">Author</span>
+                        <span className="meta-value">{post.author}</span>
+                    </div>
+                    <div className="meta-item">
+                        <span className="meta-label">Published Date</span>
+                        <span className="meta-value">{formatDate(post.published_at)}</span>
+                    </div>
+                    <div className="meta-item">
+                        <span className="meta-label">Paper Link</span>
+                        <span className="meta-value">
+                            {post.link ? (
+                                <a 
+                                    href={post.link} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="btn-paper"
+                                >
+                                    Open Paper
+                                </a>
+                            ) : 'No link available'}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="post-description-section">
+                    <h2>Description</h2>
+                    <div className="post-description">
+                        {post.description ? (
+                            <div dangerouslySetInnerHTML={{ __html: post.description }} />
+                        ) : (
+                            <p className="text-gray-500">No description available.</p>
+                        )}
+                    </div>
+                </div>
+
+                {post.link && (
+                    <div className="form-actions">
+                        <a 
+                            href={post.link} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="btn-primary"
+                        >
+                            Read Full Paper
+                        </a>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};
+
+export default PostView;
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import './EventsBackend.css';
+
+const UpdateEvent = () => {
+    const { id } = useParams();
+        // const [user, setUser] = useState(null);
+    
+    const navigate = useNavigate();
+    const [formData, setFormData] = useState({
+        title: '',
+        short_description: '',
+        description: '',
+        start_date: '',
+        end_date: '',
+        location: '',
+        event_fee: '',
+        available_slots: '',
+        details: ''
+    });
+    const [featuredImage, setFeaturedImage] = useState(null);
+    const [currentImage, setCurrentImage] = useState('');
+    const [errors, setErrors] = useState({});
+    const [loading, setLoading] = useState(false);
+    const [message, setMessage] = useState('');
+    const [fetchLoading, setFetchLoading] = useState(true);
+
+    useEffect(() => {
+        // Check if id exists before fetching
+        if (id) {
+            fetchEvent();
+        } else {
+            setErrors({ message: 'Event ID is missing' });
+            setFetchLoading(false);
+        }
+    }, [id]);
+
+    const fetchEvent = async () => {
+        const token = localStorage.getItem('token');
+        try {
+            console.log('Fetching event with ID:', id);
+            
+            if (!id) {
+                throw new Error('Event ID is undefined');
+            }
+
+            const response = await fetch(`/api/admin/event/${id}`, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
+            });
+            
+            console.log('Response status:', response.status);
+            
+            if (!response.ok) {
+                throw new Error(`Failed to fetch event: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            console.log('Fetched event data:', data);
+            populateFormData(data);
+            
+        } catch (error) {
+            console.error('Error fetching event:', error);
+            setErrors({ message: 'Failed to load event: ' + error.message });
+        } finally {
+            setFetchLoading(false);
+        }
+    };
+
+    const populateFormData = (data) => {
+        if (data) {
+            // Format dates for datetime-local input
+            const formatDateForInput = (dateString) => {
+                if (!dateString) return '';
+                try {
+                    const date = new Date(dateString);
+                    // Handle timezone offset
+                    const timezoneOffset = date.getTimezoneOffset() * 60000;
+                    const adjustedDate = new Date(date.getTime() - timezoneOffset);
+                    return adjustedDate.toISOString().slice(0, 16);
+                } catch (e) {
+                    console.error('Date formatting error:', e);
+                    return '';
+                }
+            };
+
+            setFormData({
+                title: data.title || '',
+                short_description: data.short_description || '',
+                description: data.description || '',
+                start_date: formatDateForInput(data.start_date),
+                end_date: formatDateForInput(data.end_date),
+                location: data.location || '',
+                event_fee: data.event_fee || '',
+                available_slots: data.available_slots || '',
+                details: data.details || ''
+            });
+            
+            if (data.featured_image) {
+                setCurrentImage(data.featured_image);
+            }
+        }
+    };
+
+    const handleChange = (e) => {
+        setFormData({
+            ...formData,
+            [e.target.name]: e.target.value
+        });
+    };
+
+    const handleImageChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            setFeaturedImage(file);
+            setErrors(prev => ({ ...prev, featured_image: undefined }));
+        }
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setErrors({});
+        setMessage('');
+
+        // Check if id exists
+        if (!id) {
+            setErrors({ message: 'Event ID is missing' });
+            setLoading(false);
+            return;
+        }
+
+        const token = localStorage.getItem('token');
+        const submitData = new FormData();
+
+        // Append all form data
+        Object.keys(formData).forEach(key => {
+            if (formData[key] !== null && formData[key] !== undefined) {
+                submitData.append(key, formData[key]);
+            }
+        });
+
+        // Append image if changed
+        if (featuredImage) {
+            submitData.append('featured_image', featuredImage);
+        }
+
+        // Add PUT method for Laravel to recognize
+        submitData.append('_method', 'PUT');
+
+        try {
+            console.log('Updating event with ID:', id);
+            
+            const response = await fetch(`/api/admin/event/update/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                },
+                body: submitData
+            });
+
+            console.log('Update response status:', response.status);
+
+            if (!response.ok) {
+                throw new Error(`Update failed: ${response.status}`);
+            }
+
+            const data = await response.json();
+            console.log('Update success:', data);
+            setMessage('Event updated successfully!');
+            setTimeout(() => navigate('/admin/events'), 1500);
+
+        } catch (error) {
+            console.error('Update error:', error);
+            setErrors({ message: error.message || 'Network error. Please try again.' });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (fetchLoading) {
+        return <div className="loading">Loading event...</div>;
+    }
+
+    if (!id) {
+        return (
+            <div className="events-container">
+                <div className="error-message">
+                    <h2>Error</h2>
+                    <p>Event ID is missing. Please go back and try again.</p>
+                    <button onClick={() => navigate('/admin/events')} className="cancel-btn">
+                        Back to Events
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="events-container">
+            <div className="events-form">
+                <h2>Update Event (ID: {id})</h2>
+                
+                {errors.message && (
+                    <div className="error-message">
+                        {errors.message}
+                    </div>
+                )}
+
+                <form onSubmit={handleSubmit}>
+                    {/* Your form JSX remains the same */}
+                    <div className="form-row">
+                        <div className="form-group">
+                            <label>Event Title *</label>
+                            <input
+                                type="text"
+                                name="title"
+                                value={formData.title}
+                                onChange={handleChange}
+                                required
+                            />
+                            {errors.title && <span className="error">{errors.title}</span>}
+                        </div>
+
+                        <div className="form-group">
+                            <label>Location *</label>
+                            <input
+                                type="text"
+                                name="location"
+                                value={formData.location}
+                                onChange={handleChange}
+                                required
+                            />
+                            {errors.location && <span className="error">{errors.location}</span>}
+                        </div>
+                    </div>
+
+                    <div className="form-group">
+                        <label>Short Description *</label>
+                        <textarea
+                            name="short_description"
+                            value={formData.short_description}
+                            onChange={handleChange}
+                            rows="3"
+                            maxLength="500"
+                            required
+                        />
+                        {errors.short_description && <span className="error">{errors.short_description}</span>}
+                    </div>
+
+                    <div className="form-group">
+                        <label>Full Description *</label>
+                        <textarea
+                            name="description"
+                            value={formData.description}
+                            onChange={handleChange}
+                            rows="5"
+                            required
+                        />
+                        {errors.description && <span className="error">{errors.description}</span>}
+                    </div>
+
+                    <div className="form-row">
+                        <div className="form-group">
+                            <label>Start Date *</label>
+                            <input
+                                type="datetime-local"
+                                name="start_date"
+                                value={formData.start_date}
+                                onChange={handleChange}
+                                required
+                            />
+                            {errors.start_date && <span className="error">{errors.start_date}</span>}
+                        </div>
+
+                        <div className="form-group">
+                            <label>End Date *</label>
+                            <input
+                                type="datetime-local"
+                                name="end_date"
+                                value={formData.end_date}
+                                onChange={handleChange}
+                                required
+                            />
+                            {errors.end_date && <span className="error">{errors.end_date}</span>}
+                        </div>
+                    </div>
+
+                    <div className="form-row">
+                        <div className="form-group">
+                            <label>Event Fee ($)</label>
+                            <input
+                                type="number"
+                                name="event_fee"
+                                value={formData.event_fee}
+                                onChange={handleChange}
+                                min="0"
+                                step="0.01"
+                            />
+                            {errors.event_fee && <span className="error">{errors.event_fee}</span>}
+                        </div>
+
+                        <div className="form-group">
+                            <label>Available Slots</label>
+                            <input
+                                type="number"
+                                name="available_slots"
+                                value={formData.available_slots}
+                                onChange={handleChange}
+                                min="1"
+                            />
+                            {errors.available_slots && <span className="error">{errors.available_slots}</span>}
+                        </div>
+                    </div>
+
+                    <div className="form-group">
+                        <label>Featured Image</label>
+                        {currentImage && (
+                            <div className="current-image">
+                                <p>Current Image:</p>
+                                <img 
+                                    src={`/storage/${currentImage}`} 
+                                    alt="Current event" 
+                                    style={{ maxWidth: '200px', maxHeight: '150px' }} 
+                                    onError={(e) => {
+                                        console.log('Image load error, trying alternative path');
+                                        e.target.src = `/${currentImage}`;
+                                    }}
+                                />
+                            </div>
+                        )}
+                        <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/jpg,image/gif"
+                            onChange={handleImageChange}
+                        />
+                        <small>Select a new image to replace the current one</small>
+                        {errors.featured_image && <span className="error">{errors.featured_image}</span>}
+                    </div>
+
+                    <div className="form-group">
+                        <label>Event Details *</label>
+                        <textarea
+                            name="details"
+                            value={formData.details}
+                            onChange={handleChange}
+                            rows="6"
+                            required
+                        />
+                        {errors.details && <span className="error">{errors.details}</span>}
+                    </div>
+
+                    <div className="form-actions">
+                        <button 
+                            type="button" 
+                            className="cancel-btn" 
+                            onClick={() => navigate('/admin/events')}
+                            disabled={loading}
+                        >
+                            Cancel
+                        </button>
+                        <button 
+                            type="submit" 
+                            className="event-btn" 
+                            disabled={loading}
+                        >
+                            {loading ? 'Updating...' : 'Update Event'}
+                        </button>
+                    </div>
+
+                    {message && <div className="success-message">{message}</div>}
+                </form>
+            </div>
+        </div>
+    );
+};
+
+export default UpdateEvent;
+
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
+import './PostsBackend.css';
+
+const PostForm = () => {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const location = useLocation(); // Get current URL path
+    
+    // Check if we're in edit mode by looking at the path
+    // Path will be either: /admin/posts/edit/:id OR /admin/posts/create
+    const isEdit = location.pathname.includes('/edit/');
+    
+    const [formData, setFormData] = useState({
+        title: '',
+        description: '',
+        author: '',
+        link: '',
+        published_at: ''
+    });
+    const [loading, setLoading] = useState(false);
+    const [loadingData, setLoadingData] = useState(false);
+    const [message, setMessage] = useState('');
+    const [validationErrors, setValidationErrors] = useState({});
+
+    // Debug log
+    useEffect(() => {
+        console.log('📍 Route Debug:', {
+            pathname: location.pathname,
+            id: id,
+            isEdit: isEdit,
+            fullPath: window.location.href
+        });
+    }, [location.pathname, id]);
+
+    useEffect(() => {
+        if (isEdit && id) {
+            fetchPost();
+        }
+    }, [id, isEdit]);
+
+    // Function to GET a single post for editing
+    const fetchPost = async () => {
+        try {
+            setLoadingData(true);
+            const token = localStorage.getItem('token');
+            
+            console.log(`📡 Fetching post from: /api/admin/posts/${id}`);
+            
+            const response = await fetch(`/api/admin/posts/${id}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                }
+            });
+
+            console.log('📡 Response status:', response.status);
+
+            if (response.status === 404) {
+                setMessage(`Post with ID ${id} not found`);
+                return;
+            }
+            
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('📡 Error response:', errorText);
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            console.log('📡 Post data received:', result);
+            
+            // Check the structure - your API might wrap data differently
+            const postData = result.data || result;
+            
+            setFormData({
+                title: postData.title || '',
+                description: postData.description || '',
+                author: postData.author || '',
+                link: postData.link || '',
+                published_at: postData.published_at ? postData.published_at.split('T')[0] : ''
+            });
+            
+            console.log('📡 Form data set:', {
+                title: postData.title,
+                author: postData.author,
+                hasLink: !!postData.link,
+                published_at: postData.published_at
+            });
+        } catch (error) {
+            console.error('❌ Error loading post:', error);
+            setMessage('Failed to load post: ' + error.message);
+        } finally {
+            setLoadingData(false);
+        }
+    };
+
+    // Function to SUBMIT form (create or update)
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setMessage('');
+        setValidationErrors({});
+
+        try {
+            const token = localStorage.getItem('token');
+            
+            if (!token) {
+                throw new Error('No authentication token found. Please log in again.');
+            }
+
+            let url, method;
+            
+            // Determine API endpoint based on current route
+            if (isEdit) {
+                // We're on /admin/posts/edit/:id route
+                url = `/api/admin/posts/update/${id}`;
+                method = 'PUT';
+                console.log(`📤 Sending PUT to: ${url}`);
+            } else {
+                // We're on /admin/posts/create route
+                url = '/api/admin/posts/create';
+                method = 'POST';
+                console.log(`📤 Sending POST to: ${url}`);
+            }
+
+            console.log('📤 Sending data:', formData);
+
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(formData)
+            });
+
+            console.log('📤 Response status:', response.status);
+
+            if (response.status === 422) {
+                const errorData = await response.json();
+                console.log('📤 Validation errors:', errorData);
+                if (errorData.errors) {
+                    setValidationErrors(errorData.errors);
+                    throw new Error('Validation failed');
+                }
+            }
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('📤 Error response:', errorText);
+                throw new Error(`Failed to save post (Status: ${response.status})`);
+            }
+
+            const result = await response.json();
+            console.log('✅ Success response:', result);
+            
+            setMessage(`Post ${isEdit ? 'updated' : 'created'} successfully!`);
+            
+            // Redirect after successful save
+            setTimeout(() => {
+                navigate('/admin/posts');
+            }, 1500);
+
+        } catch (error) {
+            console.error('❌ Submit error:', error);
+            if (!error.message.includes('Validation failed')) {
+                setMessage(error.message);
+            }
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({
+            ...prev,
+            [name]: value
+        }));
+        
+        // Clear validation error for this field
+        if (validationErrors[name]) {
+            setValidationErrors(prev => ({
+                ...prev,
+                [name]: ''
+            }));
+        }
+    };
+
+    if (loadingData && isEdit) {
+        return (
+            <div className="post-form-container">
+                <div className="loading">Loading post data...</div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="post-form-container">
+            <div className="page-header">
+                <div>
+                    <Link to="/admin/posts" className="btn-secondary">
+                        ← Back to Posts
+                    </Link>
+                    <h1>{isEdit ? 'Edit Post' : 'Create New Post'}</h1>
+                    <div style={{ fontSize: '12px', color: '#666', marginTop: '5px' }}>
+                        {/* Route: {location.pathname} | ID: {id || 'N/A'} | Mode: {isEdit ? 'Edit' : 'Create'} */}
+                    </div>
+                </div>
+            </div>
+
+            {message && (
+                <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+                    {message}
+                </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="post-form">
+                <div className="form-group">
+                    <label htmlFor="title">Title *</label>
+                    <input
+                        type="text"
+                        id="title"
+                        name="title"
+                        value={formData.title}
+                        onChange={handleChange}
+                        required
+                        className={validationErrors.title ? 'error' : ''}
+                        placeholder="Enter post title"
+                        disabled={loading || loadingData}
+                    />
+                    {validationErrors.title && (
+                        <div className="form-error">{validationErrors.title[0]}</div>
+                    )}
+                </div>
+
+                <div className="form-group">
+                    <label htmlFor="author">Author *</label>
+                    <input
+                        type="text"
+                        id="author"
+                        name="author"
+                        value={formData.author}
+                        onChange={handleChange}
+                        required
+                        className={validationErrors.author ? 'error' : ''}
+                        placeholder="Enter author name"
+                        disabled={loading || loadingData}
+                    />
+                    {validationErrors.author && (
+                        <div className="form-error">{validationErrors.author[0]}</div>
+                    )}
+                </div>
+
+                <div className="form-group">
+                    <label htmlFor="link">Paper Link *</label>
+                    <input
+                        type="url"
+                        id="link"
+                        name="link"
+                        value={formData.link}
+                        onChange={handleChange}
+                        required
+                        className={validationErrors.link ? 'error' : ''}
+                        placeholder="https://example.com/paper.pdf"
+                        disabled={loading || loadingData}
+                    />
+                    {validationErrors.link && (
+                        <div className="form-error">{validationErrors.link[0]}</div>
+                    )}
+                </div>
+
+                <div className="form-group">
+                    <label htmlFor="description">Description *</label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        value={formData.description}
+                        onChange={handleChange}
+                        required
+                        rows="8"
+                        className={validationErrors.description ? 'error' : ''}
+                        placeholder="Enter the full description or content of the paper"
+                        disabled={loading || loadingData}
+                    />
+                    {validationErrors.description && (
+                        <div className="form-error">{validationErrors.description[0]}</div>
+                    )}
+                    <small className="text-muted">
+                        The first 100 characters will be used as the excerpt/summary.
+                    </small>
+                </div>
+
+                <div className="form-group">
+                    <label htmlFor="published_at">Published Date</label>
+                    <input
+                        type="date"
+                        id="published_at"
+                        name="published_at"
+                        value={formData.published_at}
+                        onChange={handleChange}
+                        disabled={loading || loadingData}
+                    />
+                </div>
+
+                <div className="form-actions">
+                    <button
+                        type="submit"
+                        disabled={loading || loadingData}
+                        className="btn-primary"
+                    >
+                        {loading ? 'Saving...' : (isEdit ? 'Update Post' : 'Create Post')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/admin/posts')}
+                        className="btn-secondary"
+                        disabled={loading}
+                    >
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    );
+};
+
+export default PostForm;

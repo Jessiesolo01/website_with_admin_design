@@ -1,0 +1,493 @@
+.team-section {
+    padding: 100px 0;
+    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Decorative Background Elements */
+.team-section::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle, rgba(33, 46, 160, 0.03) 0%, transparent 70%);
+    border-radius: 50%;
+    z-index: 0;
+}
+
+.team-section::after {
+    content: '';
+    position: absolute;
+    bottom: -50%;
+    left: -50%;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle, rgba(201, 15, 15, 0.03) 0%, transparent 70%);
+    border-radius: 50%;
+    z-index: 0;
+}
+
+.team-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+    position: relative;
+    z-index: 1;
+}
+
+/* Header Styles */
+.team-header {
+    text-align: center;
+    margin-bottom: 60px;
+    position: relative;
+}
+
+.team-title {
+    font-size: 3rem;
+    color: #212EA0;
+    margin-bottom: 15px;
+    font-weight: 700;
+    position: relative;
+    display: inline-block;
+}
+
+.team-title::after {
+    content: '';
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80px;
+    height: 4px;
+    background: linear-gradient(90deg, #212EA0, #c90f0f);
+    border-radius: 2px;
+}
+
+.team-subtitle {
+    font-size: 1.2rem;
+    color: #666;
+    margin-top: 25px;
+    font-weight: 300;
+}
+
+.team-header-decoration {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.team-header-decoration span {
+    width: 10px;
+    height: 10px;
+    background: #212EA0;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+}
+
+.team-header-decoration span:nth-child(2) {
+    background: #c90f0f;
+    animation-delay: 0.3s;
+}
+
+.team-header-decoration span:nth-child(3) {
+    background: #212EA0;
+    animation-delay: 0.6s;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.5);
+        opacity: 0.5;
+    }
+}
+
+/* Team Grid */
+.team-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 30px;
+    margin-top: 50px;
+}
+
+/* Team Card */
+.team-card {
+    background: white;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.team-card:hover {
+    transform: translateY(-10px);
+    box-shadow: 0 20px 40px rgba(33, 46, 160, 0.15);
+}
+
+.team-card-inner {
+    padding: 30px 20px;
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Image Wrapper */
+.team-image-wrapper {
+    position: relative;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: center;
+}
+
+.team-image-container {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    overflow: hidden;
+    position: relative;
+    border: 5px solid #212EA0; /* Solid blue border */
+    transition: all 0.3s ease;
+    background: #f0f0f0; /* Light gray background as fallback */
+}
+
+.team-card:hover .team-image-container {
+    transform: scale(1.05);
+    border-color: #c90f0f; /* Changes to red on hover */
+    border-width: 6px;
+}
+
+
+.team-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.5s ease;
+}
+
+.team-card:hover .team-image {
+    transform: scale(1.1);
+}
+
+.team-image-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(45deg, rgba(33, 46, 160, 0.2), rgba(201, 15, 15, 0.2));
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.team-card:hover .team-image-overlay {
+    opacity: 1;
+}
+
+/* Social Links */
+.team-social {
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    opacity: 0;
+    transition: all 0.3s ease;
+    background: white;
+    padding: 8px 15px;
+    border-radius: 30px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.team-card:hover .team-social {
+    opacity: 1;
+    bottom: 0;
+}
+
+.social-link {
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    transition: all 0.3s ease;
+    text-decoration: none;
+}
+
+.social-link.linkedin {
+    background: #0077b5;
+}
+
+.social-link.twitter {
+    background: #1da1f2;
+}
+
+.social-link.email {
+    background: #c90f0f;
+}
+
+.social-link:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+}
+
+.social-link.linkedin:hover {
+    background: #005582;
+}
+
+.social-link.twitter:hover {
+    background: #0c85d0;
+}
+
+.social-link.email:hover {
+    background: #a00c0c;
+}
+
+/* Team Info */
+.team-info {
+    text-align: center;
+    margin-top: 30px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.team-name {
+    font-size: 1.4rem;
+    color: #212EA0;
+    margin-bottom: 5px;
+    font-weight: 600;
+    text-align: center;
+    word-wrap: break-word;
+}
+
+.team-position {
+    font-size: 1rem;
+    color: #c90f0f;
+    margin-bottom: 15px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-align: center;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    word-wrap: break-word;
+    hyphens: auto;
+}
+
+/* Updated Bio Styles - Better text alignment */
+.team-bio {
+    font-size: 0.95rem;
+    color: #666;
+    line-height: 1.6;
+    margin: 0;
+    padding: 0 15px;
+    text-align: left;
+    display: -webkit-box;
+    -webkit-line-clamp: 8;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 200px;
+    max-height: 220px;
+    transition: all 0.3s ease;
+}
+
+/* Hover effect to show full bio */
+.team-card:hover .team-bio {
+    -webkit-line-clamp: unset;
+    max-height: none;
+    background: white;
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    padding: 15px;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+}
+
+/* Responsive Design */
+@media (max-width: 992px) {
+    .team-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 25px;
+    }
+    
+    .team-title {
+        font-size: 2.5rem;
+    }
+    
+    .team-bio {
+        min-height: 180px;
+        max-height: 200px;
+    }
+}
+
+@media (max-width: 768px) {
+    .team-section {
+        padding: 70px 0;
+    }
+    
+    .team-title {
+        font-size: 2rem;
+    }
+    
+    .team-subtitle {
+        font-size: 1rem;
+    }
+    
+    .team-grid {
+        gap: 20px;
+    }
+    
+    .team-card-inner {
+        padding: 25px 15px;
+    }
+    
+    .team-image-container {
+        width: 130px;
+        height: 130px;
+    }
+    
+    .team-name {
+        font-size: 1.2rem;
+    }
+    
+    .team-position {
+        font-size: 0.9rem;
+        min-height: 40px;
+    }
+    
+    .team-bio {
+        font-size: 0.9rem;
+        padding: 0 10px;
+        -webkit-line-clamp: 6;
+        min-height: 150px;
+        max-height: 160px;
+    }
+}
+
+@media (max-width: 576px) {
+    .team-section {
+        padding: 50px 0;
+    }
+    
+    .team-title {
+        font-size: 1.8rem;
+    }
+    
+    .team-grid {
+        grid-template-columns: 1fr;
+        max-width: 400px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+    
+    .team-image-container {
+        width: 140px;
+        height: 140px;
+    }
+    
+    .team-social {
+        opacity: 1;
+        bottom: 0;
+    }
+    
+    .team-bio {
+        -webkit-line-clamp: 5;
+        min-height: 130px;
+        max-height: 140px;
+    }
+    
+    .team-position {
+        min-height: 35px;
+    }
+}
+
+/* For very small screens */
+@media (max-width: 380px) {
+    .team-bio {
+        -webkit-line-clamp: 4;
+        min-height: 110px;
+        max-height: 120px;
+        font-size: 0.85rem;
+    }
+    
+    .team-name {
+        font-size: 1.1rem;
+    }
+    
+    .team-position {
+        font-size: 0.8rem;
+        min-height: 30px;
+    }
+}
+
+/* Animation for cards on scroll */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.team-card {
+    animation: fadeInUp 0.6s ease forwards;
+    opacity: 0;
+}
+
+.team-card:nth-child(1) { animation-delay: 0.1s; }
+.team-card:nth-child(2) { animation-delay: 0.2s; }
+.team-card:nth-child(3) { animation-delay: 0.3s; }
+.team-card:nth-child(4) { animation-delay: 0.4s; }
+.team-card:nth-child(5) { animation-delay: 0.5s; }
+.team-card:nth-child(6) { animation-delay: 0.6s; }
+
+/* Optional: Add a subtle gradient border on hover */
+.team-card:hover .team-image-container {
+    background: linear-gradient(135deg, #212EA0, #c90f0f) border-box;
+}
+
+/* Ensure consistent card heights across all screen sizes */
+.team-card {
+    height: auto;
+    min-height: 550px;
+}
+
+@media (max-width: 992px) {
+    .team-card {
+        min-height: 500px;
+    }
+}
+
+@media (max-width: 768px) {
+    .team-card {
+        min-height: 450px;
+    }
+}
+
+@media (max-width: 576px) {
+    .team-card {
+        min-height: 400px;
+    }
+}

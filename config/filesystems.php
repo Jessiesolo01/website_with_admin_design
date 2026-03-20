@@ -59,7 +59,73 @@ return [
             'throw' => false,
             'report' => false,
         ],
+        // 'cpanel_images' => [
+        //     'driver' => 'local',
+        //     // 'root' => base_path('../public_html/event_creation_images'), // Relative to Laravel
+        //     'root' => '/home/dolamich/public_html/event_creation_images',
+        //     'url' => 'https://www.dolamichest.com/event_creation_images',
+        //     'visibility' => 'public',
+        //     'permissions' => [
+        //         'file' => [
+        //             'public' => 0644,
+        //             'private' => 0600,
+        //         ],
+        //         'dir' => [
+        //             'public' => 0755,
+        //             'private' => 0700,
+        //         ],
+        //     ],
+        // ],
 
+    //     'cpanel_images' => [
+    //     'driver' => 'local',
+    //     'root' => env('CPANEL_IMAGES_PATH', storage_path('app/cpanel_images')),
+    //     'url' => env('CPANEL_IMAGES_URL'), // Don't use url() helper here
+    //     'visibility' => 'public',
+    //     'permissions' => [
+    //         'file' => [
+    //             'public' => 0644,
+    //             'private' => 0600,
+    //         ],
+    //         'dir' => [
+    //             'public' => 0755,
+    //             'private' => 0700,
+    //         ],
+    //     ],
+    // ],
+
+    //     'gallery' => [
+    //         'driver' => 'local',
+    //         'root' => env('GALLERY_PATH', storage_path('app/public/gallery')),
+    //         'url' => env('GALLERY_URL', '/storage/gallery'),
+    //         'visibility' => 'public',
+
+    //     ],
+
+    'cpanel_images' => [
+        'driver' => 'local',
+        'root' => env('CPANEL_IMAGES_PATH', storage_path('app/cpanel_images')),
+        'url' => env('CPANEL_IMAGES_URL'),
+        'visibility' => 'public',
+        'permissions' => [
+            'file' => [
+                'public' => 0644,
+                'private' => 0600,
+            ],
+            'dir' => [
+                'public' => 0755,
+                'private' => 0700,
+            ],
+        ],
+    ],
+
+        'gallery' => [
+            'driver' => 'local',
+            'root' => env('GALLERY_PATH', storage_path('app/public/gallery')),
+            'url' => env('GALLERY_URL'),
+            'visibility' => 'public',
+
+        ],
     ],
 
     /*

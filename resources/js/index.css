@@ -5,9 +5,12 @@
   padding: 0;
   box-sizing: border-box;
   font-family: "Outfit", sans-serif;
+  /* REMOVED: font-size: 16px; - This was causing all text to be bigger */
 }
 body{
   background: #F5F5F5;
+  padding-top: 60px; /* Default navbar height */
+  font-size: 16px; /* Set font-size on body instead */
 }
 a{
   text-decoration: none;
@@ -37,13 +40,46 @@ a{
   margin-left: 10px;
 }
 .btn.dark-btn{
-  /* background: #212EA0; */
   background: #c90f0f;
   color: #fff;
 }
 
-/* ----- media query ----------- */
+/* Homepage body - remove top padding for hero section */
+body.homepage {
+  padding-top: 0 !important;
+}
 
+/* When event notification is present */
+body.homepage.with-notification {
+  padding-top: 40px !important; /* Only notification height */
+}
+
+/* Non-homepage body - keep navbar padding */
+body:not(.homepage) {
+  padding-top: 60px !important;
+}
+
+body:not(.homepage).with-notification {
+  padding-top: 100px !important; /* Navbar + notification */
+}
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Section spacing for navigation */
+#about,
+#services-section,
+#testimonials,
+#posts,
+#contact,
+#events,
+#hero-slider {
+  scroll-margin-top: 80px;
+}
+
+/* ----- media query ----------- */
 @media (max-width: 1200px){
   .container{
     padding-left: 5%;
@@ -51,5 +87,33 @@ a{
   }
   .btn{
     padding: 14px 22px;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-top: 60px;
+    font-size: 14px; /* Slightly smaller font on mobile */
+  }
+  
+  body.homepage {
+    padding-top: 0 !important;
+  }
+  
+  body.homepage.with-notification {
+    padding-top: 36px !important;
+  }
+  
+  body:not(.homepage) {
+    padding-top: 60px !important;
+  }
+  
+  body:not(.homepage).with-notification {
+    padding-top: 96px !important;
+  }
+  
+  .btn {
+    font-size: 14px;
+    padding: 12px 20px;
   }
 }

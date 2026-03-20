@@ -1,0 +1,43 @@
+/* Content Spacing Fixes for Fixed Navbar */
+
+/* Main content spacing for all non-homepage routes */
+.main-content {
+    padding-top: 80px;
+    min-height: calc(100vh - 80px);
+}
+
+.main-content.with-notification {
+    padding-top: 120px;
+    min-height: calc(100vh - 120px);
+}
+
+/* Specific fixes for event-related components */
+.events-container {
+    padding-top: 40px;
+}
+
+.all-events-container {
+    padding-top: 20px;
+}
+
+/* Ensure sections have proper scroll-margin for anchor links */
+#about,
+#services-section,
+#testimonials,
+#posts,
+#contact,
+#events,
+#hero-slider {
+    scroll-margin-top: 80px; /* Adjust based on navbar height */
+}
+
+/* When notification is present */
+body.with-notification #about,
+body.with-notification #services-section,
+body.with-notification #testimonials,
+body.with-notification #posts,
+body.with-notification #contact,
+body.with-notification #events,
+body.with-notification #hero-slider {
+    scroll-margin-top: 120px;
+}

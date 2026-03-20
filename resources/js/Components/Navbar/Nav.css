@@ -1,0 +1,133 @@
+nav{
+    width: 100%;
+    color: #fff;
+    padding: 4px 0;
+    position: fixed;
+    top: 0; /* CHANGE FROM 40px to 0 */
+    left: 0;
+    transition: top 0.3s ease;
+    z-index: 1000;
+}
+
+/* Add this new class for when event notification is present */
+/* nav.with-event-notification { */
+    /* top: 40px; Only add top when event notification is shown */
+/* }  */
+
+/* Add this line to your Navbar.css */
+nav.with-notification {
+    top: 40px !important;
+}
+
+.nav-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 10%;
+    padding-right: 10%;
+}
+
+.logo{
+    width: 55px;
+    margin-top: 20px;
+    border-radius: 3px;
+}
+
+.comp-name {
+    margin-left: 10px;
+    margin-top: 30px;
+    font-size: 18px;
+    text-align: justify;
+    justify-self: center;
+}
+
+.div-comp-name {
+    display: flex;
+    flex-direction: row;
+    align-items: space-between;
+    justify-items: center;
+}
+
+nav ul li{
+    display: inline-block;
+    list-style: none;
+    margin: 5px 20px;
+    font-size: 16px;
+}
+
+.dark-nav{
+    /* background: #c90f0f;
+    background: #212EA0; */
+    background: #212EA0;
+    transition: 0.5s;
+}
+
+.menu-icon{
+    display: none;
+}
+
+/* ----- media query ----------- */
+
+@media (max-width: 1200px){
+    .nav-container {
+        padding-left: 5%;
+        padding-right: 5%;
+    }
+}
+
+@media (max-width: 1000px){
+    .logo{
+        width: 55px;
+    }
+    nav ul li{
+        margin: 10px 15px;
+    }
+}
+
+@media (max-width: 840px){
+    nav{
+        padding: 15px 0;
+    }
+    
+    .nav-container {
+        padding-left: 5%;
+        padding-right: 5%;
+    }
+    
+    nav ul{
+        position: fixed;
+        top: 0; /* CHANGE FROM 40px to 0 */
+        right: 0px;
+        bottom: 0;
+        /* background: #F90204; */
+        background: #212EA0;
+        z-index: -1;
+        width: 200px;
+        padding-top: 70px;
+        transition: 0.5s;
+    }
+    
+    /* Add this for mobile with event notification */
+    /* nav.with-event-notification ul { */
+        /* top: 40px; Adjust for mobile too */
+    /* } */
+    
+    nav ul li{
+        display: block;
+        margin: 25px 40px;
+    }
+    
+    .menu-icon{
+        display: block;
+        width: 30px;
+        cursor: pointer;
+    }
+    
+    .hide-mobile-menu{
+        right: -200px;
+    }
+    
+    .mobile-menu {
+        z-index: 1000;
+    }
+}
